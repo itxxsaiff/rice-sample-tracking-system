@@ -100,16 +100,22 @@ await shot('1-samples');
 await hashGo(`#/dispatches/new?sample=${sampleUuid}`);
 await page.click('[data-new-buyer]');
 await fillModal({ name: `Offline Buyer ${stamp}`, city: 'Karachi' });
-const boxes = await page.$$('[data-group] [data-list="buyers"] input[type=checkbox]');
-const checked = await page.$$eval('[data-group] [data-list="buyers"] input:checked', (i) => i.length);
-await boxes[1].click(); await sleep(200);
-console.log('   buyers ticked:', checked + 1, '| summary:', await page.$eval('[data-summary] span', (e) => e.textContent));
-// "Add another dispatch" adds a second block; taking it away again leaves the first as it was.
+// One buyer per dispatch: the new buyer is chosen in the first block (radio buttons).
+const radios = await page.$$eval('[data-group] [data-list="buyers"] input', (i) => i.map((x) => x.type));
+console.log('   buyer choice:', radios[0], '| summary:', await page.$eval('[data-summary] span', (e) => e.textContent));
+if (radios[0] !== 'radio') throw new Error('A dispatch should have exactly one buyer');
+// "Add another dispatch": the same sample to a second buyer in its own dispatch.
 await page.click('[data-add-group]'); await sleep(200);
 const blocks = await page.$$eval('[data-group]', (g) => g.length);
-await page.evaluate(() => [...document.querySelectorAll('[data-group]')].at(-1).querySelector('[data-remove-group]').click()); await sleep(200);
-console.log('   dispatch blocks: added ->', blocks, '| after taking one away ->', await page.$$eval('[data-group]', (g) => g.length));
 if (blocks !== 2) throw new Error('Add another dispatch did not add a block');
+await page.evaluate((sampleId) => {
+    const second = [...document.querySelectorAll('[data-group]')].at(-1);
+    second.querySelector(`[data-list="samples"] input[value="${sampleId}"]`).click();
+    const firstChoice = document.querySelector('[data-group] [data-list="buyers"] input:checked').value;
+    [...second.querySelectorAll('[data-list="buyers"] input')].find((r) => r.value !== firstChoice).click();
+}, sampleUuid);
+await sleep(200);
+console.log('   dispatch blocks:', blocks, '| button:', await page.$eval('[data-save-label]', (e) => e.textContent));
 await page.click('.action-bar button.btn-primary'); await sleep(900);
 step(`offline dispatches saved → ${await page.evaluate(() => location.hash)}`);
 

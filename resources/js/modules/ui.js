@@ -1,4 +1,5 @@
 import { Modal, Toast } from 'bootstrap';
+import { filenameFrom, pdfSheet } from './pdf-delivery';
 
 export function toast(message, type = 'success') {
     const stack = document.querySelector('.toast-stack');
@@ -156,18 +157,63 @@ function initPdfExports() {
         if (!link || event.defaultPrevented || event.metaKey || event.ctrlKey) return;
         event.preventDefault();
         const chooser = link.closest('.modal');
-        if (chooser) Modal.getInstance(chooser)?.hide();
+        if (chooser) {
+            const hidden = new Promise((resolve) => chooser.addEventListener('hidden.bs.modal', resolve, { once: true }));
+            Modal.getInstance(chooser)?.hide();
+            await hidden;
+        }
 
         const { checkServer } = await import('../offline/sync');
-        if ((await checkServer()).reachable) {
-            toast('Preparing the PDF… it will download in a moment.', 'info');
-            window.location.href = link.href;
+        if (!(await checkServer()).reachable) {
+            try {
+                sessionStorage.setItem('rst.flash', 'No internet: this is the offline copy. Tap Export PDF again to make the PDF from the data on this device.');
+            } catch { /* ignore */ }
+            window.location.reload();
             return;
         }
+
+        // Fetch the PDF, then save / share it (works in the home-screen app too).
+        const sheet = pdfSheet('Export PDF');
+        if (!sheet.sheet) toast('Preparing the PDF… it will download in a moment.', 'info');
         try {
-            sessionStorage.setItem('rst.flash', 'No internet: this is the offline copy. Tap Export PDF again to make the PDF from the data on this device.');
-        } catch { /* ignore */ }
-        window.location.reload();
+            const res = await fetch(link.href, { credentials: 'same-origin', headers: { Accept: 'application/pdf' } });
+            const type = res.headers.get('content-type') || '';
+            if (res.ok && type.includes('pdf')) {
+                sheet.ready(await res.blob(), filenameFrom(res.headers.get('content-disposition')));
+            } else if (type.includes('text/html')) {
+                window.location.href = link.href; // e.g. signed out: the page explains
+            } else {
+                sheet.fail('Could not make the PDF. Please try again.');
+                if (!sheet.sheet) toast('Could not make the PDF. Please try again.', 'danger');
+            }
+        } catch {
+            sheet.fail('The connection dropped while making the PDF. Please try again.');
+            if (!sheet.sheet) toast('The connection dropped while making the PDF. Please try again.', 'danger');
+        }
+    });
+}
+
+/**
+ * Menu sections (Sample Management, Directory, Settings) open and close with
+ * their arrow and stay as they were left; the current page's section stays open.
+ */
+export function initNavSections(scope = document) {
+    const key = (name) => `rst.nav.${name}`;
+    scope.querySelectorAll('.collapse[data-nav-section]').forEach((panel) => {
+        const name = panel.dataset.navSection;
+        const toggle = panel.previousElementSibling;
+        let saved = null;
+        try { saved = localStorage.getItem(key(name)); } catch { /* private mode */ }
+        if (saved !== null && !toggle?.hasAttribute('data-nav-current')) {
+            const open = saved === '1';
+            panel.classList.toggle('show', open);
+            toggle?.classList.toggle('collapsed', !open);
+            toggle?.setAttribute('aria-expanded', String(open));
+        }
+        if (panel.dataset.navReady) return;
+        panel.dataset.navReady = '1';
+        panel.addEventListener('shown.bs.collapse', () => { try { localStorage.setItem(key(name), '1'); } catch { /* ignore */ } });
+        panel.addEventListener('hidden.bs.collapse', () => { try { localStorage.setItem(key(name), '0'); } catch { /* ignore */ } });
     });
 }
 
@@ -180,5 +226,6 @@ export function initUi() {
     initAutoSubmit();
     focusFirstError();
     initPdfExports();
+    initNavSections();
     window.appToast = toast;
 }

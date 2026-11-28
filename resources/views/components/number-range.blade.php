@@ -9,7 +9,7 @@
             <span class="input-group-text">{{ $text }}</span>
             <span class="input-group-text number-prefix d-none d-md-flex">{{ $prefix }}-</span>
             <input type="text" name="{{ $name }}" value="{{ $value }}" inputmode="numeric" autocomplete="off" class="form-control"
-                   placeholder="{{ $name === 'from_no' ? '0255' : '0300' }}" aria-label="{{ $label }} {{ strtolower($text) }}" title="{{ $label }} {{ strtolower($text) }}">
+                   placeholder="{{ $prefix === 'DSP' ? ($name === 'from_no' ? '0001' : '0050') : ($name === 'from_no' ? '0255' : '0300') }}" aria-label="{{ $label }} {{ strtolower($text) }}" title="{{ $label }} {{ strtolower($text) }}">
             @if ($name === 'to_no')
                 <button type="submit" class="btn btn-primary" title="Apply filter" aria-label="Apply filter"><i class="bi bi-funnel"></i><span class="d-none d-xl-inline ms-1">Apply</span></button>
             @endif

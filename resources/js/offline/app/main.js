@@ -4,7 +4,7 @@ import { openDb } from '../db';
 import { readActiveUser } from '../session';
 import { getState, isLocked, startSyncTriggers } from '../sync';
 import { loadContext } from './store';
-import { toast } from '../../modules/ui';
+import { initNavSections, toast } from '../../modules/ui';
 import { h } from './util';
 import { directoryForm, directoryList, directoryShow } from './views/directory';
 import { home } from './views/home';
@@ -31,12 +31,28 @@ const ROUTES = [
 ];
 
 // Same menu as the online app (partials/nav-links.blade.php).
+// Same menu as the online app (partials/nav-links.blade.php): [key, heading, links].
+// A link is [href, label, icon, isActive(path, query), adminOnly].
+const onDispatches = (status) => (path, query) => path === '/dispatches' && (query.get('status') || '') === status;
 const NAV = [
-    ['', [['/', 'Dashboard', 'grid-1x2']]],
-    ['Samples', [['/samples', 'Samples', 'basket']]],
-    ['Orders', [['/dispatches', 'Dispatches', 'send'], ['/loading', 'Loading', 'truck'], ['/records', 'Records', 'journal-text']]],
-    ['Directory', [['/mills', 'Rice Mills', 'buildings'], ['/buyers', 'Buyers', 'people'], ['/varieties', 'Rice Varieties', 'tags']]],
-    ['Settings', [['/settings/users', 'Manage Users', 'person-gear', 'admin'], ['/account', 'My Account', 'person-circle']]],
+    ['samples', 'Sample Management', [
+        ['/samples', 'Sample Register', 'basket', (p) => p.startsWith('/samples')],
+        ['/dispatches', 'Sample Dispatches', 'send', (p, q) => p.startsWith('/dispatches') && !['pending', 'confirmed', 'rejected'].includes(q.get('status') || '')],
+        ['/dispatches?status=pending', 'Pending Samples', 'hourglass-split', onDispatches('pending')],
+        ['/dispatches?status=confirmed', 'Confirmed Samples', 'check-circle', onDispatches('confirmed')],
+        ['/dispatches?status=rejected', 'Rejected Samples', 'x-circle', onDispatches('rejected')],
+        ['/loading', 'Loading Schedule', 'truck', (p) => p.startsWith('/loading')],
+        ['/records', 'Sample History', 'clock-history', (p) => p.startsWith('/records')],
+    ]],
+    ['directory', 'Directory', [
+        ['/mills', 'Rice Mills', 'buildings', (p) => p.startsWith('/mills')],
+        ['/buyers', 'Buyers', 'people', (p) => p.startsWith('/buyers')],
+        ['/varieties', 'Rice Varieties', 'tags', (p) => p.startsWith('/varieties')],
+    ]],
+    ['settings', 'Settings', [
+        ['/settings/users', 'Manage Users', 'person-gear', (p) => p.startsWith('/settings/users'), true],
+        ['/account', 'My Account', 'person-circle', (p) => p.startsWith('/account')],
+    ]],
 ];
 
 function match(path) {
@@ -70,17 +86,19 @@ async function initialRoute(user) {
     return match(path) ? path : '/';
 }
 
-function buildNav(active) {
+function buildNav(active, query = new URLSearchParams()) {
     const admin = readActiveUser()?.role === 'admin';
-    const html = NAV.map(([heading, links]) => {
-        const visible = links.filter(([, , , only]) => only !== 'admin' || admin);
-        return `${heading && visible.length ? `<div class="sidebar-heading">${heading}</div>` : ''}${visible.map(([href, label, icon]) => {
-            const on = href === '/' ? active === '/' : active.startsWith(href);
-            return `<a href="#${href}" class="sidebar-link ${on ? 'active' : ''}"><i class="bi bi-${icon}"></i><span>${label}</span></a>`;
-        }).join('')}`;
-    }).join('');
+    const html = (navId) => `<a href="#/" class="sidebar-link ${active === '/' ? 'active' : ''}"><i class="bi bi-grid-1x2"></i><span>Dashboard</span></a>${NAV.map(([key, heading, links]) => {
+        const visible = links.filter(([, , , , adminOnly]) => !adminOnly || admin);
+        if (!visible.length) return '';
+        const open = visible.some(([, , , isActive]) => isActive(active, query));
+        const id = `${navId}-${key}`;
+        return `<button type="button" class="sidebar-heading sidebar-toggle ${open ? '' : 'collapsed'}" data-bs-toggle="collapse" data-bs-target="#${id}" aria-expanded="${open}" aria-controls="${id}" data-nav-section="${key}" ${open ? 'data-nav-current' : ''}><span>${heading}</span><i class="bi bi-chevron-down"></i></button>
+            <div class="collapse ${open ? 'show' : ''}" id="${id}" data-nav-section="${key}">${visible.map(([href, label, icon, isActive]) => `<a href="#${href}" class="sidebar-link ${isActive(active, query) ? 'active' : ''}"><i class="bi bi-${icon}"></i><span>${label}</span></a>`).join('')}</div>`;
+    }).join('')}`;
     // Sidebar (desktop) and the menu drawer (phones) show the same links.
-    document.querySelectorAll('[data-offline-nav]').forEach((nav) => { nav.innerHTML = html; });
+    document.querySelectorAll('[data-offline-nav]').forEach((nav, i) => { nav.innerHTML = html(i ? 'drawer' : 'side'); });
+    initNavSections();
     document.querySelectorAll('.bottom-nav a').forEach((a) => {
         const href = a.getAttribute('href').replace(/^#/, '');
         a.classList.toggle('active', href === '/' ? active === '/' : active.startsWith(href));
@@ -108,7 +126,7 @@ async function render() {
         document.querySelectorAll('.offcanvas.show').forEach((el) => Offcanvas.getInstance(el)?.hide());
         document.body.classList.toggle('has-action-bar', !!result.actionBar);
         document.body.dataset.editing = result.isForm ? '1' : '';
-        buildNav(path);
+        buildNav(path, new URLSearchParams(qs || ''));
         result.mount?.(root);
 
         if (result.keepFocus && keep === 'q') {

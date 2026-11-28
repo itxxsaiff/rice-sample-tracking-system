@@ -115,7 +115,7 @@ class MillController extends Controller
                 'Rejected' => number_format($dispatches->filter->isRejected()->count()),
                 'Agreed' => RecordsController::quantities($confirmed, 'confirmed_quantity', 'confirmed_quantity_unit'),
             ],
-        ], $part === 'samples' ? 'Mill Samples' : 'Buyer Responses', 'mill-'.$mill->name.'-'.$part);
+        ], $part === 'samples' ? 'Mill Sample Register' : 'Mill Response Register', 'mill-'.$mill->name.'-'.$part);
     }
 
     public function edit(Mill $mill): View

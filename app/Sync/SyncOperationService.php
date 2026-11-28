@@ -197,8 +197,10 @@ class SyncOperationService
 
         $data = $this->validated(StoreDispatchRequest::class, $user, $fields)->validated();
         $uuids = $pairs->mapWithKeys(fn ($pair) => ["{$pair['sample_id']}:{$pair['buyer_id']}" => $pair['uuid']])->all();
+        // One dispatch per buyer; a phone sends the dispatch's uuid (older phones don't).
+        $group = isset($p['group_uuid']) ? $this->assertUuid($p['group_uuid']) : null;
 
-        return $this->dispatches->dispatch($data['sample_ids'], $data['buyer_ids'], $data['dispatch_date'], $data['notes'] ?? null, $user, $uuids)->all();
+        return $this->dispatches->dispatch($data['sample_ids'], $data['buyer_ids'], $data['dispatch_date'], $data['notes'] ?? null, $user, $uuids, $group)->all();
     }
 
     private function respond(array $p, User $user): SampleDispatch

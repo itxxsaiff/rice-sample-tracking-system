@@ -114,11 +114,17 @@ class BuyerController extends Controller
         return PdfReport::download('pdf.buyer', [
             'buyer' => $buyer,
             'part' => $part,
+            // Samples sent, by dispatch.
+            'groups' => $dispatches->groupBy('group_uuid')->map(fn ($lines) => $lines->sortBy('id')->values())->values()->all(),
+            // Each confirmed sample (order) with the trucks loaded for it.
+            'orders' => $dispatches->filter->isConfirmed()
+                ->map(fn ($d) => ['dispatch' => $d, 'trucks' => $loadings->where('sample_dispatch_id', $d->id)->values()])
+                ->filter(fn ($order) => $order['trucks']->isNotEmpty())->values(),
             'dispatches' => $dispatches,
             'loadings' => $loadings,
             'statusLabel' => $status ? self::STATUSES[$status] : null,
             'summary' => $summary,
-        ], $part === 'samples' ? 'Samples Sent' : 'Truck Loadings', 'buyer-'.$buyer->name.'-'.($part === 'samples' ? 'samples' : 'trucks'));
+        ], $part === 'samples' ? 'Buyer Dispatch Register' : 'Buyer Loading Register', 'buyer-'.$buyer->name.'-'.($part === 'samples' ? 'samples' : 'trucks'));
     }
 
     public function edit(Buyer $buyer): View

@@ -32,10 +32,10 @@ class RecordsController extends Controller
 
     private const PDF_TITLES = [
         'dispatches' => 'Dispatch Register',
-        'confirmations' => 'Confirmed Orders',
-        'rejections' => 'Rejected Samples',
+        'confirmations' => 'Confirmation Register',
+        'rejections' => 'Rejection Register',
         'loadings' => 'Truck Loading Register',
-        'completed' => 'Completed Orders',
+        'completed' => 'Completed Order Register',
     ];
 
     public function index(Request $request): View

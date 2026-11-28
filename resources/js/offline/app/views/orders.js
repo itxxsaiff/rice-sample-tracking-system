@@ -2,7 +2,7 @@ import { uuid } from '../../db';
 import { enqueue, enqueuePhotos } from '../../outbox';
 import { enableImages, input, photoInput, photosFrom, quickAddDialog, select, showErrors, textarea, values } from '../fields';
 import { Modal } from 'bootstrap';
-import { isActiveDispatch, loadContext, loadingProgress, sampleLabel } from '../store';
+import { groupDispatches, groupKey, groupLabel, isActiveDispatch, loadContext, loadingProgress, sampleLabel } from '../store';
 import { initBagCounts } from '../../../modules/bag-count';
 import { dispatchesReport, pdfButton, runExport } from '../reports';
 import { badge, cfg, detail, empty, fmtDate, go, h, inNumberRange, matches, numberRange, newestFirst, pageHeader, pendingBadge, qty, rate, savedToast, stageBadge, today } from '../util';
@@ -10,15 +10,31 @@ import { saveDirectory } from './directory';
 
 /** Dispatches, buyer responses and loading — offline. */
 
-function dispatchRow(ctx, d, { showBuyer = true } = {}) {
-    const s = ctx.sample(d.sample_uuid);
-    const l = s ? sampleLabel(ctx, s) : { number: '—', variety: '', mill: '' };
-    return `<div class="list-group-item py-3"><div class="d-flex justify-content-between gap-2">
-        <a href="#/dispatches/${h(d.uuid)}" class="min-w-0 text-body"><span class="fw-semibold mono">${h(d.dispatch_number || 'New dispatch')}</span> ${pendingBadge(d)}
-            <span class="d-block small text-muted text-truncate">${showBuyer ? `${h(ctx.buyer(d.buyer_uuid)?.name || '—')} · ` : ''}${h(l.number)} ${h(l.variety)} · ${h(l.mill)}</span></a>
-        <span>${stageBadge(d)}</span></div>
-        <div class="d-flex justify-content-between align-items-center gap-2 mt-1"><span class="small">${fmtDate(d.dispatch_date)}${d.status === 'confirmed' ? ` · <strong>${h(qty(d.confirmed_quantity, d.confirmed_quantity_unit))}</strong> · ${h(rate(d))}` : ''}</span>
-        ${d.status === 'pending' ? `<button type="button" class="btn btn-sm btn-soft text-nowrap" data-local-respond="${h(d.uuid)}"><i class="bi bi-reply"></i> Record response</button>` : ''}</div></div>`;
+/** One card per dispatch (one buyer) with its samples inside — same as the online list. */
+function dispatchCards(ctx, lines) {
+    return `<div class="dispatch-cards">${groupDispatches(lines).map((group) => {
+        const first = group[0];
+        const buyer = ctx.buyer(first.buyer_uuid);
+        return `<section class="dispatch-card"><div class="dispatch-card-head"><div class="min-w-0">
+                <a href="#/dispatches/${h(first.uuid)}" class="cell-title mono">${h(groupLabel(first))}</a> ${pendingBadge(first)}
+                <span class="small text-muted">· ${group.length} sample${group.length === 1 ? '' : 's'}</span>
+                <div class="fw-semibold text-truncate">${h(buyer?.name || '—')} <span class="cell-sub d-inline">${h(buyer?.city || '')}</span></div></div>
+                <div class="text-end small text-nowrap"><span class="text-muted">Sent</span><div class="fw-medium">${fmtDate(first.dispatch_date)}</div></div></div>
+            ${group.map((d) => {
+                const s = ctx.sample(d.sample_uuid);
+                const l = s ? sampleLabel(ctx, s) : { number: '—', variety: '', mill: '', city: '' };
+                const agreed = d.status === 'confirmed'
+                    ? `<span class="fw-semibold">${h(qty(d.confirmed_quantity, d.confirmed_quantity_unit))}</span><span class="cell-sub d-block">${h(rate(d) || '')}</span>`
+                    : d.status === 'rejected' ? `<span class="text-muted">Rejected ${fmtDate(d.rejection_date)}</span>` : '<span class="text-muted">—</span>';
+                return `<div class="dispatch-line" data-local-href="#/dispatches/${h(d.uuid)}">
+                    <div class="dispatch-line-sample min-w-0"><div class="fw-medium text-truncate"><span class="mono">${h(l.number)}</span> · ${h(l.variety)}</div>
+                        <div class="cell-sub text-truncate">${h(l.mill)}${l.city ? `, ${h(l.city)}` : ''}${group.length > 1 && d.dispatch_number ? ` · <span class="mono">${h(d.dispatch_number)}</span>` : ''}</div></div>
+                    <div class="dispatch-line-status">${stageBadge(d)}</div>
+                    <div class="dispatch-line-agreed small">${agreed}</div>
+                    <div class="dispatch-line-action">${d.status === 'pending' ? `<button type="button" class="btn btn-sm btn-soft text-nowrap" data-local-respond="${h(d.uuid)}"><i class="bi bi-reply"></i> Record response</button>` : '<i class="bi bi-chevron-right text-muted"></i>'}</div>
+                </div>`;
+            }).join('')}</section>`;
+    }).join('')}</div>`;
 }
 
 export function dispatchList(ctx, params, query) {
@@ -28,7 +44,7 @@ export function dispatchList(ctx, params, query) {
     const toNo = query.get('to_no') || '';
     const filtered = ctx.dispatches.filter((d) => {
         const s = ctx.sample(d.sample_uuid);
-        return inNumberRange(d.dispatch_number, fromNo, toNo) && matches(`${d.dispatch_number} ${ctx.buyer(d.buyer_uuid)?.name} ${s?.sample_number} ${ctx.mill(s?.mill_uuid)?.name}`, q);
+        return inNumberRange(d.group_number || d.dispatch_number, fromNo, toNo) && matches(`${d.dispatch_number} ${ctx.buyer(d.buyer_uuid)?.name} ${s?.sample_number} ${ctx.mill(s?.mill_uuid)?.name}`, q);
     });
     const rows = filtered.filter((d) => !status || d.status === status).sort(newestFirst('dispatch_date'));
     const count = (st) => filtered.filter((d) => !st || d.status === st).length;
@@ -37,14 +53,14 @@ export function dispatchList(ctx, params, query) {
 
     return {
         title: 'Dispatches',
-        html: `${pageHeader('Sample Dispatches', 'Each buyer\'s answer is tracked separately.', `${pdfButton}<a href="#/dispatches/new" class="btn btn-primary"><i class="bi bi-send me-1"></i> Dispatch samples</a>`)}
+        html: `${pageHeader('Sample Dispatches', 'Each dispatch is one buyer and the samples sent to them. The buyer answers each sample separately.', `${pdfButton}<a href="#/dispatches/new" class="btn btn-primary"><i class="bi bi-send me-1"></i> Dispatch samples</a>`)}
         <div class="card">
             <nav class="nav-tabs-pills">${tab('', 'All')}${tab('pending', 'Pending')}${tab('confirmed', 'Confirmed')}${tab('rejected', 'Rejected')}</nav>
             <form class="filter-bar" data-search><div class="row g-2">
                 <div class="col-12 col-lg-6"><div class="search-input"><i class="bi bi-search"></i><input type="search" name="q" value="${h(q)}" class="form-control" placeholder="Dispatch no., sample no., buyer, mill"></div></div>
                 ${numberRange(fromNo, toNo, cfg().prefixes?.dispatch || 'DSP', 'Dispatch no.')}
             </div></form>
-            ${rows.length ? `<div class="list-group list-group-flush">${rows.map((d) => dispatchRow(ctx, d)).join('')}</div>` : empty('send', 'No dispatches here', 'Send samples to one or more buyers.', '<a href="#/dispatches/new" class="btn btn-primary">Dispatch samples</a>')}
+            ${rows.length ? dispatchCards(ctx, rows) : empty('send', 'No dispatches here', 'Send samples to one or more buyers.', '<a href="#/dispatches/new" class="btn btn-primary">Dispatch samples</a>')}
         </div>`,
         keepFocus: '[name=q]',
         mount(root) {
@@ -52,6 +68,9 @@ export function dispatchList(ctx, params, query) {
             const update = () => { history.replaceState(null, '', `#/dispatches?status=${status}&q=${encodeURIComponent(form.q.value)}&from_no=${encodeURIComponent(form.from_no.value)}&to_no=${encodeURIComponent(form.to_no.value)}`); window.dispatchEvent(new Event('rst:rerender')); };
             form.addEventListener('submit', (e) => { e.preventDefault(); update(); });
             form.q.addEventListener('input', update);
+            root.querySelectorAll('[data-local-href]').forEach((line) => line.addEventListener('click', (e) => {
+                if (!e.target.closest('a, button')) go(line.dataset.localHref);
+            }));
             root.querySelector('[data-export-pdf]').addEventListener('click', (e) => runExport(e.currentTarget, () => dispatchesReport(ctx, rows, { status, q, fromNo, toNo })));
         },
     };
@@ -68,7 +87,7 @@ export function dispatchNew(ctx, params, query) {
         return `<label class="choice-item"><input class="form-check-input" type="checkbox" name="g${k}_samples[]" value="${h(s.uuid)}" ${checked ? 'checked' : ''}>
             <span class="min-w-0"><span class="d-block fw-medium text-truncate"><span class="mono">${h(l.number)}</span> · ${h(l.variety)} ${pendingBadge(s)}</span><span class="small text-muted">${h(l.mill)}, ${h(l.city)} · ${fmtDate(s.collection_date)}</span></span></label>`;
     };
-    const buyerItem = (b, k, checked = false) => `<label class="choice-item"><input class="form-check-input" type="checkbox" name="g${k}_buyers[]" value="${h(b.uuid)}" ${checked ? 'checked' : ''}>
+    const buyerItem = (b, k, checked = false) => `<label class="choice-item"><input class="form-check-input" type="radio" name="g${k}_buyer" value="${h(b.uuid)}" ${checked ? 'checked' : ''}>
         <span class="min-w-0"><span class="d-block fw-medium text-truncate">${h(b.name)} ${pendingBadge(b)}</span><span class="small text-muted">${h(b.city)}</span></span></label>`;
 
     // One dispatch block: its own samples, buyers, date and notes.
@@ -80,7 +99,7 @@ export function dispatchNew(ctx, params, query) {
                 <div class="search-input mb-2"><i class="bi bi-search"></i><input type="search" class="form-control" placeholder="Filter samples" data-filter="samples" aria-label="Filter samples"></div>
                 <div class="choice-list" data-list="samples">${samples.map((s) => sampleItem(s, k, first && preSamples.has(s.uuid))).join('') || '<div class="picker-empty">No samples on this device.</div>'}</div>
                 <div class="invalid-feedback d-block" data-error-for="g${k}_samples"></div></div></div>
-            <div class="col-lg-6"><div class="dispatch-panel h-100"><div class="d-flex justify-content-between align-items-center gap-2"><h3 class="dispatch-panel-title"><i class="bi bi-people text-primary"></i> Buyers <span class="badge rounded-pill text-bg-light border" data-count="buyers">0</span></h3>
+            <div class="col-lg-6"><div class="dispatch-panel h-100"><div class="d-flex justify-content-between align-items-center gap-2"><h3 class="dispatch-panel-title"><i class="bi bi-person-check text-primary"></i> Buyer <span class="small text-muted fw-normal">(one per dispatch)</span><span class="d-none" data-count="buyers">0</span></h3>
                 <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" data-new-buyer><i class="bi bi-plus-circle"></i> New buyer</button></div>
                 <div class="search-input mb-2"><i class="bi bi-search"></i><input type="search" class="form-control" placeholder="Filter buyers" data-filter="buyers" aria-label="Filter buyers"></div>
                 <div class="choice-list" data-list="buyers">${ctx.buyers.map((b) => buyerItem(b, k, first && preBuyers.has(b.uuid))).join('')}</div>
@@ -90,7 +109,7 @@ export function dispatchNew(ctx, params, query) {
             ${input(`g${k}_dispatch_date`, 'Dispatch date', { type: 'date', value: date, required: true, cls: 'col-md-4 mb-3', attrs: `max="${today()}"` })}
             ${input(`g${k}_notes`, 'Notes', { cls: 'col-md-8 mb-3', placeholder: 'Courier, tracking no., who carried it…' })}
         </div>
-        <div class="alert alert-secondary mb-0 d-flex align-items-center gap-2" data-summary><i class="bi bi-info-circle"></i><span>Select at least one sample and one buyer</span></div>
+        <div class="alert alert-secondary mb-0 d-flex align-items-center gap-2" data-summary><i class="bi bi-info-circle"></i><span>Choose the samples and one buyer</span></div>
     </section>`;
 
     return {
@@ -98,7 +117,7 @@ export function dispatchNew(ctx, params, query) {
         back: '#/dispatches',
         isForm: true,
         actionBar: true,
-        html: `${pageHeader('Dispatch Samples', 'Use “Add another dispatch” to send different samples to different buyers in one go. Every sample–buyer pair is recorded separately.')}
+        html: `${pageHeader('Dispatch Samples', 'One dispatch = one buyer and the samples sent to them. Use “Add another dispatch” for another buyer. The buyer answers each sample separately.')}
         <form novalidate data-form><div class="card mb-4"><div class="card-body">
             <div data-groups>${groupHtml(nextKey++, { first: true })}</div>
             <button type="button" class="btn btn-outline-primary w-100 mt-3 py-3" data-add-group style="border-style:dashed"><i class="bi bi-plus-circle"></i> Add another dispatch</button>
@@ -119,11 +138,12 @@ export function dispatchNew(ctx, params, query) {
                     group.querySelectorAll('.choice-item').forEach((el) => el.classList.toggle('checked', el.querySelector('input').checked));
                     const s = picked(group, 'samples').length;
                     const b = picked(group, 'buyers').length;
-                    total += s * b;
+                    total += s * b ? 1 : 0;
                     group.querySelector('[data-count="samples"]').textContent = s;
                     group.querySelector('[data-count="buyers"]').textContent = b;
                     const summary = group.querySelector('[data-summary]');
-                    summary.querySelector('span').textContent = s && b ? `${plural(s, 'sample')} × ${plural(b, 'buyer')} = ${plural(s * b, 'dispatch record')}` : 'Select at least one sample and one buyer';
+                    const buyerName = ctx.buyer(picked(group, 'buyers')[0])?.name;
+                    summary.querySelector('span').textContent = s && b ? `1 dispatch: ${plural(s, 'sample')} to ${buyerName}` : 'Choose the samples and one buyer';
                     summary.classList.toggle('alert-success', s * b > 0);
                     summary.classList.toggle('alert-secondary', !(s * b));
                 });
@@ -185,7 +205,7 @@ export function dispatchNew(ctx, params, query) {
                     const notes = group.querySelector(`[name="g${k}_notes"]`).value.trim();
 
                     if (!sampleUuids.length) errors[`g${k}_samples`] = 'Choose at least one sample to send.';
-                    if (!buyerUuids.length) errors[`g${k}_buyers`] = 'Choose at least one buyer.';
+                    if (!buyerUuids.length) errors[`g${k}_buyers`] = 'Choose the buyer for this dispatch.';
                     if (!date) errors[`g${k}_dispatch_date`] = 'The dispatch date is required.';
                     else if (date > today()) errors[`g${k}_dispatch_date`] = 'The dispatch date cannot be in the future.';
                     const early = sampleUuids.map((u) => ctx.sample(u)).filter((s) => s && date && s.collection_date > date);
@@ -203,19 +223,19 @@ export function dispatchNew(ctx, params, query) {
                     }
                     if (dupes.length) errors[`g${k}_buyers`] = `Already sent and awaiting a response or confirmed: ${dupes.join(', ')}.`;
                     else if (repeated.length) errors[`g${k}_buyers`] = `An earlier dispatch on this form already sends ${repeated.join(', ')}.`;
-                    batches.push({ pairs, buyerUuids, fields: { dispatch_date: date, notes: notes || null } });
+                    batches.push({ pairs, buyerUuids, group: uuid(), fields: { dispatch_date: date, notes: notes || null } });
                 }
                 if (showErrors(form, errors)) return;
 
                 for (const batch of batches) {
                     await enqueue(ctx.db, {
                         type: 'dispatch.create',
-                        payload: { fields: batch.fields, pairs: batch.pairs },
-                        summary: `${batch.pairs.length} dispatch${batch.pairs.length > 1 ? 'es' : ''} to ${batch.buyerUuids.map((b) => ctx.buyer(b)?.name).join(', ')}`,
+                        payload: { group_uuid: batch.group, fields: batch.fields, pairs: batch.pairs },
+                        summary: `Dispatch of ${batch.pairs.length} sample${batch.pairs.length > 1 ? 's' : ''} to ${batch.buyerUuids.map((b) => ctx.buyer(b)?.name).join(', ')}`,
                     });
                 }
                 const all = batches.flatMap((b) => b.pairs);
-                savedToast(all.length > 1 ? `${all.length} dispatches` : 'Dispatch');
+                savedToast(batches.length > 1 ? `${batches.length} dispatches` : 'Dispatch');
                 go(all.length === 1 ? `#/dispatches/${all[0].uuid}` : '#/dispatches?status=pending');
             });
         },
@@ -243,6 +263,7 @@ export function dispatchShow(ctx, { id }) {
     if (!d) return { title: 'Dispatch', back: '#/dispatches', html: empty('send', 'Not on this device') };
     const trucks = ctx.loadingsOf(d.uuid);
     const siblings = ctx.dispatchesOf(d.sample_uuid).filter((x) => x.uuid !== d.uuid);
+    const inGroup = groupDispatches(ctx.dispatches.filter((x) => groupKey(x) === groupKey(d)))[0] || [d];
     const canLoad = d.status === 'confirmed' && d.loading_status !== 'completed';
     const canComplete = canLoad && trucks.length > 0 && trucks.every((t) => t.status === 'completed');
 
@@ -272,10 +293,13 @@ export function dispatchShow(ctx, { id }) {
         back: '#/dispatches',
         html: `<div class="row g-4"><div class="col-lg-8">
             <div class="card mb-4"><div class="card-body"><div class="d-flex gap-3 align-items-center mb-3"><span class="stat-icon tone-blue"><i class="bi bi-send"></i></span>
-                <div><div class="small-caps">Dispatch</div><h1 class="h4 fw-bold mb-1 mono">${h(d.dispatch_number || 'New dispatch')}</h1>${stageBadge(d)} ${pendingBadge(d)}</div></div>
+                <div><div class="small-caps">Dispatch ${h(groupLabel(d))}${inGroup.length > 1 ? ` · sample ${inGroup.indexOf(d) + 1} of ${inGroup.length}` : ''}</div><h1 class="h4 fw-bold mb-1 mono">${h(d.dispatch_number || 'New dispatch')}</h1>${stageBadge(d)} ${pendingBadge(d)}</div></div>
                 ${sampleSummary(ctx, d)}${d.notes ? `<div class="small mt-3"><span class="text-muted">Notes:</span> ${h(d.notes)}</div>` : ''}</div></div>
             ${response}</div>
-            <div class="col-lg-4">${siblings.length ? `<div class="card"><div class="card-header"><h2>Same sample, other buyers</h2></div><div class="list-group list-group-flush">
+            <div class="col-lg-4">${inGroup.length > 1 ? `<div class="card mb-4"><div class="card-header"><h2>In this dispatch <span class="badge rounded-pill text-bg-light border ms-1">${inGroup.length}</span></h2></div><div class="list-group list-group-flush">
+                ${inGroup.map((x) => { const sx = ctx.sample(x.sample_uuid); const lx = sx ? sampleLabel(ctx, sx) : { number: '—', variety: '' };
+                    return `<a href="#/dispatches/${h(x.uuid)}" class="list-group-item list-group-item-action py-3 d-flex justify-content-between align-items-center gap-2 ${x.uuid === d.uuid ? 'active-line' : ''}"><span class="min-w-0"><span class="d-block fw-medium text-truncate"><span class="mono">${h(lx.number)}</span> · ${h(lx.variety)}</span><span class="small text-muted mono">${h(x.dispatch_number || 'New')}</span></span>${stageBadge(x)}</a>`; }).join('')}
+            </div></div>` : ''}${siblings.length ? `<div class="card"><div class="card-header"><h2>Same sample, other buyers</h2></div><div class="list-group list-group-flush">
                 ${siblings.map((x) => `<a href="#/dispatches/${h(x.uuid)}" class="list-group-item list-group-item-action py-3 d-flex justify-content-between gap-2"><span class="fw-medium text-truncate">${h(ctx.buyer(x.buyer_uuid)?.name || '—')}</span>${stageBadge(x)}</a>`).join('')}
             </div></div>` : ''}</div></div>`,
         mount(root) {

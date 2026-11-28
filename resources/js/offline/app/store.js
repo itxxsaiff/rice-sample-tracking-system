@@ -66,6 +66,23 @@ export function loadingProgress(ctx, d) {
     return { totals, percent, remaining };
 }
 
+/** Samples sent to one buyer together share a dispatch (DSP-0037); its lines are DSP-0037/1 … */
+export const groupKey = (d) => d.group_uuid || d.uuid;
+export const groupLabel = (d) => d.group_number || d.dispatch_number || 'New dispatch';
+
+/** Dispatches as sent: lists of lines with the same group, newest dispatch first. */
+export function groupDispatches(lines) {
+    const groups = new Map();
+    for (const d of lines) {
+        if (!groups.has(groupKey(d))) groups.set(groupKey(d), []);
+        groups.get(groupKey(d)).push(d);
+    }
+    const newest = (g) => g.reduce((max, d) => (String(d.dispatch_date) > max ? String(d.dispatch_date) : max), '');
+    return [...groups.values()]
+        .map((g) => g.sort((a, b) => String(a.dispatch_number || '').localeCompare(String(b.dispatch_number || ''), undefined, { numeric: true })))
+        .sort((a, b) => newest(b).localeCompare(newest(a)) || String(groupLabel(b[0])).localeCompare(String(groupLabel(a[0])), undefined, { numeric: true }));
+}
+
 export function isActiveDispatch(d) {
     return d.status === 'pending' || d.status === 'confirmed';
 }

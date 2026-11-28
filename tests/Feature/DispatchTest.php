@@ -221,25 +221,44 @@ class DispatchTest extends TestCase
         ]]])->assertSessionHasErrors('dispatches.0.dispatch_date');
     }
 
-    public function test_several_dispatches_are_saved_together_from_one_form(): void
+    public function test_one_dispatch_is_one_buyer_with_several_samples(): void
     {
-        [$sampleA, $sampleB] = Sample::factory()->count(2)->create(['collection_date' => now()->subDays(5)]);
-        [$buyerX, $buyerY, $buyerZ] = Buyer::factory()->count(3)->create();
+        [$sampleA, $sampleB, $sampleC] = Sample::factory()->count(3)->create(['collection_date' => now()->subDays(5)]);
+        [$buyerX, $buyerY] = Buyer::factory()->count(2)->create();
 
         $this->actingAs($this->user)->post(route('dispatches.store'), ['dispatches' => [
-            3 => ['sample_ids' => [$sampleA->id], 'buyer_ids' => [$buyerX->id], 'dispatch_date' => now()->subDays(2)->toDateString(), 'notes' => 'By courier'],
-            7 => ['sample_ids' => [$sampleB->id, $sampleA->id], 'buyer_ids' => [$buyerY->id, $buyerZ->id], 'dispatch_date' => now()->toDateString()],
+            3 => ['sample_ids' => [$sampleA->id], 'buyer_id' => $buyerX->id, 'dispatch_date' => now()->subDays(2)->toDateString(), 'notes' => 'By courier'],
+            7 => ['sample_ids' => [$sampleC->id, $sampleB->id], 'buyer_id' => $buyerY->id, 'dispatch_date' => now()->toDateString()],
         ]])->assertSessionHasNoErrors()->assertRedirect(route('dispatches.index', ['status' => 'pending']));
 
-        $pairs = SampleDispatch::orderBy('id')->get()->map(fn ($d) => [$d->sample_id, $d->buyer_id, $d->dispatch_date->toDateString(), $d->notes])->all();
+        $rows = SampleDispatch::orderBy('id')->get();
         $this->assertSame([
-            [$sampleA->id, $buyerX->id, now()->subDays(2)->toDateString(), 'By courier'],
-            [$sampleA->id, $buyerY->id, now()->toDateString(), null],
-            [$sampleA->id, $buyerZ->id, now()->toDateString(), null],
-            [$sampleB->id, $buyerY->id, now()->toDateString(), null],
-            [$sampleB->id, $buyerZ->id, now()->toDateString(), null],
-        ], $pairs);
-        $this->assertSame(['DSP-0001', 'DSP-0002', 'DSP-0003', 'DSP-0004', 'DSP-0005'], SampleDispatch::orderBy('id')->pluck('dispatch_number')->all());
+            ['DSP-0001', 'DSP-0001', $sampleA->id, $buyerX->id, 'By courier'],
+            ['DSP-0002', 'DSP-0002/1', $sampleC->id, $buyerY->id, null],
+            ['DSP-0002', 'DSP-0002/2', $sampleB->id, $buyerY->id, null],
+        ], $rows->map(fn ($d) => [$d->group_number, $d->dispatch_number, $d->sample_id, $d->buyer_id, $d->notes])->all());
+
+        // The two samples to buyer Y are one dispatch; each still gets its own answer.
+        $this->assertSame($rows[1]->group_uuid, $rows[2]->group_uuid);
+        $this->assertNotSame($rows[0]->group_uuid, $rows[1]->group_uuid);
+        $this->assertSame([$rows[1]->id, $rows[2]->id], $rows[1]->groupLines()->get()->modelKeys());
+
+        // Listed as two dispatches; the page of one sample shows the others in its dispatch.
+        $this->get(route('dispatches.index'))->assertOk()
+            ->assertSeeInOrder(['DSP-0002', $sampleC->sample_number, $sampleB->sample_number, 'DSP-0001', $sampleA->sample_number]);
+        $this->get(route('dispatches.show', $rows[1]))->assertOk()->assertSee('In this dispatch')->assertSee('DSP-0002/2');
+        $this->get(route('dispatches.index', ['from_no' => 2, 'to_no' => 2]))->assertOk()
+            ->assertSee('DSP-0002/1')->assertDontSee($sampleA->sample_number);
+    }
+
+    public function test_a_dispatch_needs_its_one_buyer(): void
+    {
+        $sample = Sample::factory()->create(['collection_date' => now()->subDay()]);
+
+        $this->actingAs($this->user)->post(route('dispatches.store'), ['dispatches' => [
+            ['sample_ids' => [$sample->id], 'buyer_id' => '', 'dispatch_date' => now()->toDateString()],
+        ]])->assertSessionHasErrors(['dispatches.0.buyer_ids' => 'Choose the buyer for this dispatch.']);
+        $this->assertSame(0, SampleDispatch::count());
     }
 
     public function test_nothing_is_saved_when_one_dispatch_on_the_form_is_invalid(): void
@@ -256,8 +275,8 @@ class DispatchTest extends TestCase
 
         // Both dispatches come back on the form as they were entered.
         $this->get(route('dispatches.create'))->assertOk()
-            ->assertSee('dispatches[0][buyer_ids][]', false)
-            ->assertSee('dispatches[1][buyer_ids][]', false)
+            ->assertSee('name="dispatches[0][buyer_id]"', false)
+            ->assertSee('name="dispatches[1][buyer_id]"', false)
             ->assertSee($sample->sample_number);
     }
 
@@ -289,7 +308,7 @@ class DispatchTest extends TestCase
         $this->actingAs($this->user)->get(route('dispatches.create'))->assertOk()
             ->assertSee('Add another dispatch')
             ->assertSee('dispatches[0][sample_ids]', false)
-            ->assertSee('dispatches[__KEY__][buyer_ids][]', false);
+            ->assertSee('data-input-name="dispatches[__KEY__][buyer_id]" data-input-type="radio"', false);
     }
 
     public function test_buyer_history_shows_all_dispatch_outcomes(): void

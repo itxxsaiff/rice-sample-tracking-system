@@ -20,11 +20,24 @@ class StoreDispatchesRequest extends FormRequest
         return $this->user()->can('create', SampleDispatch::class);
     }
 
-    /** A form opened before "Add another dispatch" existed sends one flat dispatch. */
+    /**
+     * Each dispatch on the form has one buyer (buyer_id). A form opened before
+     * the update sends one flat dispatch, possibly with several buyers.
+     */
     protected function prepareForValidation(): void
     {
         if (! $this->has('dispatches') && $this->hasAny(['sample_ids', 'buyer_ids'])) {
             $this->merge(['dispatches' => [$this->only(['sample_ids', 'buyer_ids', 'dispatch_date', 'notes'])]]);
+        }
+
+        $groups = $this->input('dispatches');
+        if (is_array($groups)) {
+            foreach ($groups as $key => $group) {
+                if (is_array($group) && array_key_exists('buyer_id', $group)) {
+                    $groups[$key]['buyer_ids'] = filled($group['buyer_id']) ? [$group['buyer_id']] : [];
+                }
+            }
+            $this->merge(['dispatches' => $groups]);
         }
     }
 
@@ -47,7 +60,7 @@ class StoreDispatchesRequest extends FormRequest
         return [
             'dispatches.required' => 'Add at least one dispatch.',
             'dispatches.*.sample_ids.required' => 'Choose at least one sample to send.',
-            'dispatches.*.buyer_ids.required' => 'Choose at least one buyer.',
+            'dispatches.*.buyer_ids.required' => 'Choose the buyer for this dispatch.',
             'dispatches.*.dispatch_date.before_or_equal' => 'The dispatch date cannot be in the future.',
         ];
     }

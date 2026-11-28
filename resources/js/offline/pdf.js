@@ -1,4 +1,5 @@
 import logoUrl from '../../pdf/logo.jpg';
+import { pdfSheet } from '../modules/pdf-delivery';
 
 /**
  * PDF reports made on the device (offline), laid out like the server's
@@ -148,7 +149,7 @@ function table(doc, autoTable, section, y) {
         styles: { font: 'helvetica', fontSize: 8.4, textColor: INK, cellPadding: { top: 5, bottom: 5, left: 4.5, right: 4.5 }, valign: 'top', overflow: 'linebreak' },
         headStyles: { fontSize: 6.6, fontStyle: 'bold', textColor: [75, 85, 99], lineColor: NAVY, lineWidth: { bottom: 0.9 } },
         bodyStyles: { lineColor: HAIR, lineWidth: { bottom: 0.45 } },
-        alternateRowStyles: { fillColor: ZEBRA },
+        alternateRowStyles: section.rowFills ? {} : { fillColor: ZEBRA },
         footStyles: { fontStyle: 'bold', textColor: NAVY, lineColor: NAVY, lineWidth: { top: 0.9 } },
         columnStyles: Object.fromEntries(section.columns.map((c, i) => [i, {
             halign: c.align || 'left', ...(c.width ? { cellWidth: c.width } : {}), ...(c.no ? { textColor: LIGHT, fontSize: 7 } : {}),
@@ -156,6 +157,7 @@ function table(doc, autoTable, section, y) {
         didParseCell(data) {
             data.cell.styles.halign = section.columns[data.column.index]?.align || 'left';
             if (data.section === 'head') return;
+            if (section.rowFills && data.section === 'body') data.cell.styles.fillColor = section.rowFills[data.row.index] ? ZEBRA : [255, 255, 255];
             const raw = data.cell.raw;
             data.cell.text = cellText(raw);
             if (raw && typeof raw === 'object' && raw.bold) data.cell.styles.fontStyle = 'bold';
@@ -194,36 +196,71 @@ function table(doc, autoTable, section, y) {
     return doc.lastAutoTable.finalY + 18;
 }
 
-/** Truck photos: a line per truck, then its photos four to a row. */
-function photos(doc, section, y) {
+/**
+ * Loading by order: each confirmed sample, then each of its trucks with the
+ * truck's photos right under it, two to a row (about 2-3 trucks a page).
+ */
+function orders(doc, section, y) {
     const W = doc.internal.pageSize.getWidth();
-    const gap = 6;
-    const cell = (W - M.left - M.right - gap * 3) / 4;
+    const width = W - M.left - M.right;
     y = ensureSpace(doc, y, 60);
-    y = heading(doc, section.heading, null, y) + 8;
-    for (const group of section.groups) {
-        y = ensureSpace(doc, y, 40);
-        doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(75, 85, 99).text(safe(group.title), M.left, y);
-        doc.setDrawColor(...HAIR).setLineWidth(0.6).line(M.left, y + 4, W - M.right, y + 4);
-        y += 12;
-        for (let i = 0; i < group.images.length; i += 4) {
-            const row = group.images.slice(i, i + 4);
-            const rowHeight = Math.max(...row.map((img) => cell * (img.h / img.w)));
-            y = ensureSpace(doc, y, rowHeight + gap);
-            row.forEach((img, j) => {
-                const h = cell * (img.h / img.w);
-                doc.addImage(img.data, 'JPEG', M.left + j * (cell + gap), y, cell, h);
-                doc.setDrawColor(...HAIR).rect(M.left + j * (cell + gap), y, cell, h);
-            });
-            y += rowHeight + gap;
-        }
-        if (group.note) {
-            doc.setFont('helvetica', 'normal').setFontSize(7.4).setTextColor(...GREY).text(safe(group.note), M.left, y + 4);
-            y += 12;
-        }
-        y += 8;
+    y = heading(doc, section.heading, section.count, y) + 8;
+    if (!section.orders.length) {
+        doc.setFont('helvetica', 'normal').setFontSize(8.4).setTextColor(...GREY).text(safe(section.empty), W / 2, y + 16, { align: 'center' });
+        return y + 40;
     }
-    return y + 6;
+    for (const order of section.orders) {
+        y = ensureSpace(doc, y, 90);
+        doc.setFillColor(241, 244, 248).rect(M.left, y, width, 34, 'F');
+        doc.setDrawColor(...NAVY).setLineWidth(1.2).line(M.left, y, W - M.right, y);
+        doc.setFont('helvetica', 'bold').setFontSize(10).setTextColor(...NAVY).text(safe(order.title), M.left + 8, y + 14);
+        doc.setFont('helvetica', 'normal').setFontSize(7.2).setTextColor(...GREY).text(safe(order.sub), M.left + 8, y + 26);
+        doc.setFontSize(8.2).setTextColor(...INK).text(safe(order.right), W - M.right - 8, y + 14, { align: 'right' });
+        doc.setFontSize(7.2).setTextColor(...(TONES[order.tone] || GREY)).text(safe(order.right2), W - M.right - 8, y + 26, { align: 'right' });
+        y += 42;
+
+        for (const truck of order.trucks) {
+            const gap = 6;
+            const cell = (width - 16 - gap) / 2;
+            const rows = [];
+            for (let i = 0; i < truck.images.length; i += 2) rows.push(truck.images.slice(i, i + 2));
+            const photoHeight = (img) => Math.min(cell * (img.h / img.w), 190);
+            const rowHeights = rows.map((r) => Math.max(...r.map(photoHeight)));
+            const height = 24 + rowHeights.reduce((a, b) => a + b + gap, 0) + (truck.note ? 12 : 0) + 6;
+            y = ensureSpace(doc, y, Math.min(height, 380));
+            const top = y;
+            const topPage = doc.getNumberOfPages();
+            doc.setFont('helvetica', 'bold').setFontSize(9.5).setTextColor(...NAVY).text(safe(truck.no), M.left + 8, y + 14);
+            const noWidth = doc.getTextWidth(safe(truck.no));
+            doc.setFont('helvetica', 'normal').setFontSize(7.2).setTextColor(...GREY).text(safe(truck.ref), M.left + 12 + noWidth, y + 14);
+            doc.setFontSize(8.2).setTextColor(...INK).text(safe(truck.date), M.left + 150, y + 14).text(safe(truck.driver), M.left + 215, y + 14);
+            doc.setFont('helvetica', 'bold').text(safe(truck.qty), W - M.right - 8, y + 14, { align: 'right' });
+            if (truck.bags) doc.setFont('helvetica', 'normal').setFontSize(7.2).setTextColor(...GREY).text(safe(truck.bags), W - M.right - 8, y + 23, { align: 'right' });
+            y += 28;
+            rows.forEach((row, i) => {
+                if (y + rowHeights[i] > doc.internal.pageSize.getHeight() - M.bottom) { doc.addPage(); y = M.top + 10; }
+                row.forEach((img, j) => {
+                    const h = photoHeight(img);
+                    const w = h * (img.w / img.h);
+                    const x = M.left + 8 + j * (cell + gap) + (cell - w) / 2;
+                    doc.addImage(img.data, 'JPEG', x, y, w, h);
+                    doc.setDrawColor(...HAIR).setLineWidth(0.6).rect(x, y, w, h);
+                });
+                y += rowHeights[i] + gap;
+            });
+            if (truck.note) {
+                doc.setFont('helvetica', 'normal').setFontSize(7.4).setTextColor(...GREY).text(safe(truck.note), M.left + 8, y + 6);
+                y += 12;
+            }
+            y += 4;
+            if (doc.getNumberOfPages() === topPage) { // frame the truck when it fits on one page
+                doc.setDrawColor(...RULE).setLineWidth(0.6).roundedRect(M.left, top, width, y - top, 2, 2);
+            }
+            y += 8;
+        }
+        y += 6;
+    }
+    return y + 4;
 }
 
 function footer(doc, title) {
@@ -239,7 +276,7 @@ function footer(doc, title) {
 }
 
 /** Build the PDF and hand it to the user (share sheet on phones, download elsewhere). */
-export async function exportPdf(spec) {
+export async function exportPdf(spec, sheet = null) {
     const [{ jsPDF }, { autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
     const doc = new jsPDF({ unit: 'pt', format: 'a4', compress: true });
     doc.setProperties({ title: spec.title, author: COMPANY });
@@ -251,7 +288,7 @@ export async function exportPdf(spec) {
     if (spec.summary?.length) y = summary(doc, spec.summary, y);
 
     for (const section of spec.sections) {
-        if (section.kind === 'photos') { y = photos(doc, section, y); continue; }
+        if (section.kind === 'orders') { y = orders(doc, section, y); continue; }
         if (section.skipWhenEmpty && !section.rows.length) continue;
         y = ensureSpace(doc, y, 60);
         y = heading(doc, section.heading, section.count ?? section.rows.length, y);
@@ -280,20 +317,6 @@ export async function exportPdf(spec) {
     const name = `${spec.filename}-${date}.pdf`.toLowerCase().replace(/[^a-z0-9.]+/g, '-');
     const blob = doc.output('blob');
 
-    // iPhone/Android: the share sheet lets the user save to Files or send on WhatsApp.
-    const file = typeof File === 'function' ? new File([blob], name, { type: 'application/pdf' }) : null;
-    if (file && navigator.canShare?.({ files: [file] }) && /iPhone|iPad|Android/i.test(navigator.userAgent)) {
-        try {
-            await navigator.share({ files: [file], title: spec.title });
-            return;
-        } catch (error) {
-            if (error?.name === 'AbortError') return; // closed the share sheet
-        }
-    }
-    const url = URL.createObjectURL(blob);
-    const a = Object.assign(document.createElement('a'), { href: url, download: name });
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    // Phones: Save / Share sheet (works in the home-screen app); computers: download.
+    (sheet || pdfSheet(spec.title)).ready(blob, name);
 }

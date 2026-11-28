@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class SampleDispatch extends Model
 {
@@ -20,6 +21,16 @@ class SampleDispatch extends Model
     protected $fillable = ['sample_id', 'buyer_id', 'dispatch_date', 'notes'];
 
     protected $attributes = ['status' => 'pending'];
+
+    /** A dispatch saved without a group is a one-sample dispatch under its own number. */
+    protected static function booted(): void
+    {
+        static::creating(function (SampleDispatch $dispatch) {
+            $dispatch->uuid ??= (string) Str::uuid();
+            $dispatch->group_uuid ??= $dispatch->uuid;
+            $dispatch->group_number ??= $dispatch->dispatch_number;
+        });
+    }
 
     protected function casts(): array
     {
@@ -74,6 +85,18 @@ class SampleDispatch extends Model
     public function hasHistory(): bool
     {
         return ! $this->isPending();
+    }
+
+    /** Every sample in the same dispatch (same buyer, sent together), this one included. */
+    public function groupLines(): HasMany
+    {
+        return $this->hasMany(SampleDispatch::class, 'group_uuid', 'group_uuid')->orderBy('id');
+    }
+
+    /** The dispatch number (DSP-0037) — the same for every sample sent together. */
+    public function groupLabel(): string
+    {
+        return $this->group_number ?: $this->dispatch_number;
     }
 
     public function loadings(): HasMany
@@ -226,7 +249,7 @@ class SampleDispatch extends Model
             ->when($filters['sample_id'] ?? null, fn (Builder $q, $id) => $q->where('sample_id', $id))
             ->when($filters['mill_id'] ?? null, fn (Builder $q, $id) => $q->whereHas('sample', fn (Builder $s) => $s->where('mill_id', $id)))
             ->when($filters['variety_id'] ?? null, fn (Builder $q, $id) => $q->whereHas('sample', fn (Builder $s) => $s->where('rice_variety_id', $id)))
-            ->tap(fn (Builder $q) => ReferenceNumber::whereBetween($q, 'dispatch_number', ReferenceNumber::parse($filters['from_no'] ?? null), ReferenceNumber::parse($filters['to_no'] ?? null)))
+            ->tap(fn (Builder $q) => ReferenceNumber::whereBetween($q, 'group_number', ReferenceNumber::parse($filters['from_no'] ?? null), ReferenceNumber::parse($filters['to_no'] ?? null)))
             ->when($filters['from'] ?? null, fn (Builder $q, $date) => $q->whereDate('dispatch_date', '>=', $date))
             ->when($filters['to'] ?? null, fn (Builder $q, $date) => $q->whereDate('dispatch_date', '<=', $date));
     }

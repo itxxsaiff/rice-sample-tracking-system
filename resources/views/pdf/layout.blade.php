@@ -52,6 +52,11 @@
     .grid .r { text-align: right; }
     .grid .nowrap { white-space: nowrap; }
     .grid tfoot td { border-top: 1.2px solid #0f2a4a; border-bottom: none; font-weight: bold; color: #0f2a4a; padding-top: 7px; }
+    /* Grouped register: zebra by dispatch, not by row */
+    .grid.grouped tbody tr:nth-child(even) td { background: transparent; }
+    .grid.grouped tbody.even td { background: #f7f9fb; }
+    .grid.grouped tbody.group { page-break-inside: avoid; }
+    .grid.grouped tbody.group tr:last-child td { border-bottom: 0.8px solid #c9d0d8; }
     .strong { font-weight: bold; color: #111827; }
     .sub { font-size: 7.2pt; color: #7a828d; margin-top: 1px; }
 
@@ -65,6 +70,21 @@
     .muted { color: #9aa1ab; }
     .note { font-size: 7.4pt; color: #7a828d; margin-top: -8px; margin-bottom: 14px; }
     .empty { padding: 22px 0; text-align: center; color: #7a828d; border-top: 0.6px solid #e3e7ec; border-bottom: 0.6px solid #e3e7ec; margin-bottom: 18px; }
+    /* Buyer loading register: order → trucks → photos */
+    .order-block { margin-bottom: 16px; }
+    .order-head { background: #f1f4f8; border-top: 1.2px solid #0f2a4a; margin-bottom: 8px; }
+    .order-head td { padding: 7px 8px; vertical-align: top; font-size: 8.2pt; }
+    .order-head .r { text-align: right; }
+    .order-title { font-size: 10pt; font-weight: bold; color: #0f2a4a; }
+    .truck-card { border: 0.6px solid #d5dae1; border-radius: 3px; padding: 6px 8px 8px; margin: 0 0 10px; page-break-inside: avoid; }
+    .truck-meta td { padding: 2px 4px 6px 0; font-size: 8.2pt; vertical-align: middle; }
+    .truck-meta .r { text-align: right; }
+    .truck-no { font-weight: bold; color: #0f2a4a; font-size: 9.5pt; }
+    .truck-photos-grid { table-layout: fixed; }
+    .truck-photos-grid td { width: 50%; padding: 0 4px 4px 0; vertical-align: top; }
+    .truck-photos-grid td + td { padding: 0 0 4px 4px; }
+    .truck-photos-grid img { width: 100%; height: 190px; border: 0.6px solid #e3e7ec; }
+    .small-note { font-size: 7.4pt; }
     .truck-photos { margin-bottom: 12px; page-break-inside: avoid; }
     .truck-photos-head { font-size: 8pt; color: #4b5563; padding: 4px 0; border-bottom: 0.6px solid #e3e7ec; margin-bottom: 6px; }
     .truck-photos-head b { color: #0f2a4a; }

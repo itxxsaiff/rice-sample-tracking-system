@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Support\ReferenceNumber;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Owns the dispatch → response state machine:
@@ -28,15 +29,19 @@ class DispatchService
     public const ACTIVE_STATUSES = [DispatchStatus::Pending, DispatchStatus::Confirmed];
 
     /**
-     * Create one independent dispatch per (sample, buyer) pair.
+     * Send samples to buyers. Each buyer gets one dispatch (DSP-0037) holding
+     * all the samples; every sample in it is a line (DSP-0037/1, DSP-0037/2,
+     * or just DSP-0037 when there is one sample) with its own answer and trucks.
      *
      * @param  array<string, string>  $uuids  optional "sampleId:buyerId" => uuid (from the offline app)
+     * @param  string|null  $groupUuid  the dispatch's uuid when made on a phone (one buyer)
      * @return Collection<int, SampleDispatch>
      */
-    public function dispatch(array $sampleIds, array $buyerIds, string $date, ?string $notes, User $user, array $uuids = []): Collection
+    public function dispatch(array $sampleIds, array $buyerIds, string $date, ?string $notes, User $user, array $uuids = [], ?string $groupUuid = null): Collection
     {
-        return DB::transaction(function () use ($sampleIds, $buyerIds, $date, $notes, $user, $uuids) {
-            $samples = Sample::with('mill')->findMany($sampleIds)->keyBy('id');
+        return DB::transaction(function () use ($sampleIds, $buyerIds, $date, $notes, $user, $uuids, $groupUuid) {
+            $found = Sample::with('mill')->findMany($sampleIds)->keyBy('id');
+            $samples = collect($sampleIds)->unique()->map(fn ($id) => $found->get($id))->filter()->values();
             $buyers = Buyer::findMany($buyerIds)->keyBy('id');
 
             if ($duplicates = $this->activeDuplicates($sampleIds, $buyerIds)) {
@@ -45,15 +50,20 @@ class DispatchService
 
             $created = collect();
 
-            foreach ($samples as $sample) {
-                foreach ($buyers as $buyer) {
+            foreach ($buyers as $buyer) {
+                $groupNumber = ReferenceNumber::next('dispatch', SampleDispatch::class, 'group_number');
+                $group = $groupUuid && $buyers->count() === 1 ? $groupUuid : (string) Str::uuid();
+
+                foreach ($samples as $index => $sample) {
                     $dispatch = new SampleDispatch([
                         'sample_id' => $sample->id,
                         'buyer_id' => $buyer->id,
                         'dispatch_date' => $date,
                         'notes' => $notes,
                     ]);
-                    $dispatch->dispatch_number = ReferenceNumber::next('dispatch', SampleDispatch::class, 'dispatch_number');
+                    $dispatch->group_uuid = $group;
+                    $dispatch->group_number = $groupNumber;
+                    $dispatch->dispatch_number = $samples->count() > 1 ? $groupNumber.'/'.($index + 1) : $groupNumber;
                     if ($uuid = $uuids["{$sample->id}:{$buyer->id}"] ?? null) {
                         $dispatch->uuid = $uuid;
                     }

@@ -31,16 +31,16 @@
         <div class="col-lg-6">
             <div class="dispatch-panel h-100 quick-scope">
                 <div class="d-flex justify-content-between align-items-center gap-2">
-                    <h3 class="dispatch-panel-title"><i class="bi bi-people text-primary"></i> Buyers <span class="badge rounded-pill text-bg-light border" data-buyer-count>0</span></h3>
+                    <h3 class="dispatch-panel-title"><i class="bi bi-person-check text-primary"></i> Buyer <span class="small text-muted fw-normal">(one per dispatch)</span><span class="d-none" data-buyer-count>0</span></h3>
                     <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" data-quick-add="#quickBuyerModal"><i class="bi bi-plus-circle"></i> New buyer</button>
                 </div>
                 <div class="search-input mb-2"><i class="bi bi-search"></i>
                     <input type="search" class="form-control" placeholder="Filter buyers" data-choice-filter aria-label="Filter buyers">
                 </div>
-                <div class="choice-list" data-buyer-list data-input-name="{{ $base }}[buyer_ids][]">
+                <div class="choice-list" data-buyer-list data-input-name="{{ $base }}[buyer_id]" data-input-type="radio">
                     @foreach ($buyers as $buyer)
                         <label class="choice-item">
-                            <input class="form-check-input" type="checkbox" name="{{ $base }}[buyer_ids][]" value="{{ $buyer->id }}" @checked(in_array($buyer->id, $buyerIds))>
+                            <input class="form-check-input" type="radio" name="{{ $base }}[buyer_id]" value="{{ $buyer->id }}" @checked(($buyerIds[0] ?? null) === $buyer->id)>
                             <span class="min-w-0"><span class="d-block fw-medium text-truncate">{{ $buyer->name }}</span><span class="small text-muted">{{ $buyer->city }}</span></span>
                         </label>
                     @endforeach
@@ -55,6 +55,6 @@
         <x-form.input class="col-md-8 mb-3" :name="$base.'[notes]'" label="Notes" :value="$group['notes'] ?? null" placeholder="Courier, tracking no., who carried it…" />
     </div>
     <div class="alert alert-secondary mb-0 d-flex align-items-center gap-2" data-group-summary>
-        <i class="bi bi-info-circle"></i><span data-summary-text>Select at least one sample and one buyer</span>
+        <i class="bi bi-info-circle"></i><span data-summary-text>Choose the samples and one buyer</span>
     </div>
 </section>

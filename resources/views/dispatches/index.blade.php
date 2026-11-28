@@ -1,5 +1,5 @@
 <x-layouts.app title="Dispatches">
-    <x-page-header title="Sample Dispatches" subtitle="Samples sent to buyers and their responses. Each buyer's answer is tracked separately.">
+    <x-page-header title="Sample Dispatches" subtitle="Each dispatch is one buyer and the samples sent to them. The buyer answers each sample separately.">
         <x-slot:actions>
             <a href="{{ route('dispatches.pdf', array_filter($filters, 'is_string')) }}" class="btn btn-light" data-pdf-export><i class="bi bi-file-earmark-pdf"></i> Export PDF</a>
             <a href="{{ route('dispatches.create') }}" class="btn btn-primary"><i class="bi bi-send me-1"></i> Dispatch samples</a>
@@ -49,7 +49,7 @@
                 <a href="{{ route('dispatches.create') }}" class="btn btn-primary"><i class="bi bi-send me-1"></i> Dispatch samples</a>
             </x-empty-state>
         @else
-            @include('dispatches._table')
+            @include('dispatches._groups', ['groups' => $dispatches])
             @if ($dispatches->hasPages())<div class="card-footer">{{ $dispatches->links() }}</div>@endif
         @endif
     </div>

@@ -77,7 +77,7 @@ function applyToScope(scope, item, kind) {
         lists.forEach((list) => {
             const label = document.createElement('label');
             label.className = 'choice-item';
-            label.innerHTML = `<input class="form-check-input" type="checkbox">
+            label.innerHTML = `<input class="form-check-input" type="${list.dataset.inputType || 'checkbox'}">
                 <span class="min-w-0"><span class="d-block fw-medium text-truncate"></span><span class="small text-muted"></span></span>`;
             const input = label.querySelector('input');
             input.name = list.dataset.inputName;

@@ -84,10 +84,13 @@ async function build(db, form) {
             const ops = [];
             for (const g of groups) {
                 const samples = await Promise.all((g('sample_ids') || []).map((s) => toUuid(db, 'samples', s)));
-                const buyers = await Promise.all((g('buyer_ids') || []).map((b) => toUuid(db, 'buyers', b)));
+                // One buyer per dispatch (buyer_id); older pages send buyer_ids.
+                const buyerIds = g('buyer_id') ? [g('buyer_id')] : (g('buyer_ids') || []);
+                const buyers = await Promise.all(buyerIds.map((b) => toUuid(db, 'buyers', b)));
                 const pairs = samples.flatMap((s) => buyers.map((b) => ({ uuid: uuid(), sample: s, buyer: b })));
                 if (!pairs.length) continue;
-                ops.push({ type, payload: { fields: { dispatch_date: g('dispatch_date'), notes: nullable(g('notes')) }, pairs }, summary: `${pairs.length} dispatch(es)` });
+                const group = buyers.length === 1 ? { group_uuid: uuid() } : {};
+                ops.push({ type, payload: { ...group, fields: { dispatch_date: g('dispatch_date'), notes: nullable(g('notes')) }, pairs }, summary: `Dispatch of ${pairs.length} sample(s)` });
             }
             const pairs = ops.flatMap((op) => op.payload.pairs);
             return { ops, open: pairs.length === 1 ? `/dispatches/${pairs[0].uuid}` : '/dispatches' };

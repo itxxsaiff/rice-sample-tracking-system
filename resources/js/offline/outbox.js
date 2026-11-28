@@ -46,9 +46,12 @@ async function applyLocally(db, op) {
             }
             break;
         case 'dispatch.create':
+            // One dispatch per buyer (older queued changes may hold several buyers).
             for (const pair of p.pairs) {
                 await db.dispatches.put({
-                    uuid: pair.uuid, id: null, dispatch_number: null, sample_uuid: pair.sample, buyer_uuid: pair.buyer,
+                    uuid: pair.uuid, id: null, dispatch_number: null, group_number: null,
+                    group_uuid: p.group_uuid || `local-${pair.buyer}-${p.pairs[0].uuid}`,
+                    sample_uuid: pair.sample, buyer_uuid: pair.buyer,
                     dispatch_date: f.dispatch_date, notes: f.notes || null, status: 'pending', loading_status: null, version: 1, ...pending,
                 });
             }

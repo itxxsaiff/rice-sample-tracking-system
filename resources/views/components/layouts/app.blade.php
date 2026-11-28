@@ -10,7 +10,7 @@
             <x-brand-mark :size="38" />
             <span class="brand-text">Rice Samples<small>Tracking &amp; Dispatch</small></span>
         </a>
-        <nav class="sidebar-nav">@include('partials.nav-links')</nav>
+        <nav class="sidebar-nav">@include('partials.nav-links', ['navId' => 'side'])</nav>
         <div class="sidebar-footer d-flex align-items-center gap-2">
             <span class="avatar">{{ auth()->user()->initials() }}</span>
             <div class="flex-grow-1 min-w-0">
@@ -87,7 +87,7 @@
             <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
         </div>
         <div class="offcanvas-body p-2">
-            @include('partials.nav-links')
+            @include('partials.nav-links', ['navId' => 'drawer'])
             <form method="POST" action="{{ route('logout') }}" class="mt-3 px-2">
                 @csrf
                 <button class="btn btn-light w-100 text-danger"><i class="bi bi-box-arrow-right me-1"></i> Sign out</button>

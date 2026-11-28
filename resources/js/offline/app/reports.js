@@ -1,7 +1,7 @@
 import { Modal } from 'bootstrap';
 import { readActiveUser } from '../session';
 import { toast } from '../../modules/ui';
-import { loadingProgress, sampleLabel } from './store';
+import { groupDispatches, groupLabel, loadingProgress, sampleLabel } from './store';
 import { cfg, fmtDate, newestFirst, num, qty, rate, refNumber, stage } from './util';
 
 /**
@@ -11,8 +11,8 @@ import { cfg, fmtDate, newestFirst, num, qty, rate, refNumber, stage } from './u
  */
 
 const RECORD_TITLES = {
-    dispatches: 'Dispatch Register', confirmations: 'Confirmed Orders', rejections: 'Rejected Samples',
-    loadings: 'Truck Loading Register', completed: 'Completed Orders',
+    dispatches: 'Dispatch Register', confirmations: 'Confirmation Register', rejections: 'Rejection Register',
+    loadings: 'Truck Loading Register', completed: 'Completed Order Register',
 };
 const RECORD_LABELS = {
     dispatches: 'All dispatches', confirmations: 'Confirmations', rejections: 'Rejections',
@@ -189,7 +189,7 @@ async function thumbnail(blob, width = 480) {
 /** Buyer PDF: "samples" (samples sent and answers) or "loadings" (trucks with their photos). */
 export async function buyerReport(ctx, buyer, part = 'samples') {
     const trucksPart = part === 'loadings';
-    const spec = base(ctx, trucksPart ? 'Truck Loadings' : 'Samples Sent', `buyer-${buyer.name}-${trucksPart ? 'trucks' : 'samples'}`);
+    const spec = base(ctx, trucksPart ? 'Buyer Loading Register' : 'Buyer Dispatch Register', `buyer-${buyer.name}-${trucksPart ? 'trucks' : 'samples'}`);
     const dispatches = ctx.dispatches.filter((d) => d.buyer_uuid === buyer.uuid).sort(newestFirst('dispatch_date'));
     const trucks = ctx.loadings.filter((t) => dispatches.some((d) => d.uuid === t.dispatch_uuid))
         .sort((a, b) => String(a.loading_date).localeCompare(String(b.loading_date)));
@@ -208,10 +208,7 @@ export async function buyerReport(ctx, buyer, part = 'samples') {
             ['Agreed', totalsLabel(sumBy(confirmed, (d) => d.confirmed_quantity, (d) => d.confirmed_quantity_unit))],
             ['Loaded', totalsLabel(sumBy(trucks, (t) => t.quantity, (t) => t.quantity_unit))],
         ];
-        spec.sections.push({
-            heading: 'Samples sent', columns: dispatchColumns(options), rows: dispatchRows(ctx, dispatches, options),
-            foot: dispatchFoot(ctx, dispatches, options), empty: 'No samples sent to this buyer on this device.',
-        });
+        spec.sections.push({ ...dispatchGroupSection(ctx, dispatches, options), heading: 'Samples sent', empty: 'No samples sent to this buyer on this device.' });
         return spec;
     }
 
@@ -223,27 +220,46 @@ export async function buyerReport(ctx, buyer, part = 'samples') {
         ['Orders', String(new Set(trucks.map((t) => t.dispatch_uuid)).size)],
         ['Photos', String(trucks.reduce((n, t) => n + photoCount(t), 0))],
     ];
-    spec.sections.push({ ...loadingSection(ctx, trucks, { hideBuyer: true, sampleDetails: false }), empty: 'No trucks loaded for this buyer on this device.' });
-
-    // Photos still on this phone go in the PDF; ones already uploaded are in the online PDF.
-    const groups = [];
-    for (const t of trucks) {
-        const images = (await Promise.all(ctx.photosOf(t.uuid).map((p) => thumbnail(p.blob)))).filter(Boolean);
-        const online = t.photos_count || 0;
-        groups.push({
-            title: `${t.truck_number} · ${t.loading_number || 'New'} · ${ctx.dispatch(t.dispatch_uuid)?.dispatch_number || 'New'} · ${fmtDate(t.loading_date)} · ${qty(t.quantity, t.quantity_unit) || ''}`,
-            images,
-            note: online ? `${online} photo${online === 1 ? '' : 's'} already uploaded: shown in the PDF exported online.` : (images.length ? '' : 'No photos.'),
+    // Each confirmed sample (order) with its trucks, and each truck's photos right under it.
+    // Photos still on this phone go in; ones already uploaded are in the PDF exported online.
+    const orders = [];
+    for (const d of confirmed) {
+        const own = trucks.filter((t) => t.dispatch_uuid === d.uuid);
+        if (!own.length) continue;
+        const s = ctx.sample(d.sample_uuid);
+        const l = s ? sampleLabel(ctx, s) : { number: '-', variety: '' };
+        const { totals, percent } = loadingProgress(ctx, d);
+        const [key, label] = stage(d);
+        const items = [];
+        for (const t of own) {
+            const images = (await Promise.all(ctx.photosOf(t.uuid).map((p) => thumbnail(p.blob, 640)))).filter(Boolean);
+            const online = t.photos_count || 0;
+            items.push({
+                no: t.truck_number, ref: t.loading_number || 'New', date: fmtDate(t.loading_date),
+                driver: [t.driver_name || 'Driver -', t.driver_phone].filter(Boolean).join(' · '),
+                qty: qty(t.quantity, t.quantity_unit) || '-',
+                bags: t.bag_count ? `${num(t.bag_count)} bags${t.packing_type ? ` of ${t.packing_type}` : ''}` : '',
+                images,
+                note: online ? `${online} photo${online === 1 ? '' : 's'} already uploaded: shown in the PDF exported online.` : (images.length ? '' : 'No photos for this truck.'),
+            });
+        }
+        orders.push({
+            title: `${l.number} · ${l.variety}`,
+            sub: `Dispatch ${d.dispatch_number || 'New'} · sent ${fmtDate(d.dispatch_date)}${d.confirmation_date ? ` · confirmed ${fmtDate(d.confirmation_date)}` : ''}`,
+            right: `Agreed ${qty(d.confirmed_quantity, d.confirmed_quantity_unit) || '-'} · ${rate(d) || ''}`,
+            right2: `Loaded ${qty(totals[d.confirmed_quantity_unit] || 0, d.confirmed_quantity_unit)} in ${own.length} truck${own.length === 1 ? '' : 's'} (${percent ?? 0}%) · ${label}`,
+            tone: key,
+            trucks: items,
         });
     }
-    if (trucks.length) spec.sections.push({ kind: 'photos', heading: 'Truck photos', groups });
+    spec.sections.push({ kind: 'orders', heading: 'Loading by order', count: `${orders.length} order${orders.length === 1 ? '' : 's'}, ${trucks.length} truck${trucks.length === 1 ? '' : 's'}`, orders, empty: 'No trucks loaded for this buyer on this device.' });
     return spec;
 }
 
 /** Mill PDF: "samples" (samples collected) or "responses" (what each buyer answered). */
 export function millReport(ctx, mill, part = 'samples') {
     const responses = part === 'responses';
-    const spec = base(ctx, responses ? 'Buyer Responses' : 'Mill Samples', `mill-${mill.name}-${responses ? 'responses' : 'samples'}`);
+    const spec = base(ctx, responses ? 'Mill Response Register' : 'Mill Sample Register', `mill-${mill.name}-${responses ? 'responses' : 'samples'}`);
     const samples = ctx.samples.filter((s) => s.mill_uuid === mill.uuid).sort(newestFirst('collection_date'));
     const dispatches = samples.flatMap((s) => ctx.dispatchesOf(s.uuid)).sort(newestFirst('dispatch_date'));
     const confirmed = dispatches.filter((d) => d.status === 'confirmed');
@@ -350,8 +366,51 @@ export function dispatchesReport(ctx, dispatches, { status = '', q = '', fromNo 
     const spec = recordsReport(ctx, 'dispatches', q, dispatches);
     spec.filename = 'dispatches';
     spec.criteria = [['List', list], ...(q ? [['Search', q]] : []), ['Dispatch no.', numberRangeLabel(cfg().prefixes?.dispatch || 'DSP', fromNo, toNo)], deviceNote(ctx)];
-    spec.sections[0].heading = list;
+    const section = dispatchGroupSection(ctx, dispatches);
+    spec.summary = [['Dispatches', String(section.groupCount)], ['Samples sent', String(dispatches.length)], ...spec.summary.slice(1)]
+        .map(([label, value]) => [label === 'Awaiting response' ? 'Awaiting' : label, value]);
+    spec.sections = [{ ...section, heading: list, count: `${section.groupCount} dispatch${section.groupCount === 1 ? '' : 'es'}`, empty: 'No dispatches match.' }];
     return spec;
+}
+
+/** Register by dispatch: the dispatch (number, date, buyer) spans its sample rows; zebra per dispatch. */
+function dispatchGroupSection(ctx, lines, { hideBuyer = false, showLoaded = false, sampleDetails = true } = {}) {
+    const columns = [
+        { header: '#', no: true, width: 20 }, { header: 'Dispatch', width: 84 },
+        ...(hideBuyer ? [] : [{ header: 'Buyer' }]),
+        { header: 'Sample' }, { header: 'Status', width: 88 }, { header: 'Agreed', align: 'right', width: 96 },
+        ...(showLoaded ? [{ header: 'Loaded', align: 'right', width: 70 }] : []),
+    ];
+    const groups = groupDispatches(lines);
+    const rows = [];
+    const rowFills = [];
+    groups.forEach((group, gi) => {
+        const first = group[0];
+        const buyer = ctx.buyer(first.buyer_uuid);
+        group.forEach((d, li) => {
+            const line = dispatchRows(ctx, [d], { hideBuyer, showLoaded, sampleDetails })[0];
+            const after = line.slice(hideBuyer ? 4 : 5); // status, agreed, (loaded)
+            const span = group.length;
+            rows.push([
+                ...(li === 0 ? [
+                    { t: String(gi + 1), rowSpan: span, tone: 'muted', small: true },
+                    { t: groupLabel(first), bold: true, rowSpan: span, s: [fmtDate(first.dispatch_date), `${span} sample${span === 1 ? '' : 's'}`] },
+                    ...(hideBuyer ? [] : [{ t: buyer?.name || '-', bold: true, rowSpan: span, s: [buyer?.city] }]),
+                ] : []),
+                line[2],
+                ...after,
+            ]);
+            rowFills.push(gi % 2 === 1);
+        });
+    });
+    const confirmed = lines.filter((d) => d.status === 'confirmed');
+    const lead = hideBuyer ? 4 : 5;
+    const foot = confirmed.length ? [
+        '', { t: 'Total agreed', bold: true, tone: null }, ...Array(lead - 2).fill(''),
+        { t: totalsLabel(sumBy(confirmed, (d) => d.confirmed_quantity, (d) => d.confirmed_quantity_unit)), bold: true, tone: null },
+        ...(showLoaded ? [{ t: totalsLabel(sumBy(confirmed.flatMap((d) => ctx.loadingsOf(d.uuid)), (t) => t.quantity, (t) => t.quantity_unit)), bold: true, tone: null }] : []),
+    ] : null;
+    return { columns, rows, rowFills, foot, groupCount: groups.length };
 }
 
 /** Button handler: build the report, then the PDF (the library loads on first use). */
@@ -360,12 +419,15 @@ export async function runExport(button, makeSpec) {
     const original = button.innerHTML;
     button.disabled = true;
     button.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Preparing…';
+    const { pdfSheet } = await import('../../modules/pdf-delivery');
+    const sheet = pdfSheet('Export PDF');
     try {
         const { exportPdf } = await import('../pdf');
-        await exportPdf(await makeSpec());
+        await exportPdf(await makeSpec(), sheet);
     } catch (error) {
         console.error(error);
-        toast('Could not make the PDF on this device. Please try again.', 'danger');
+        sheet.fail('Could not make the PDF on this device. Please try again.');
+        if (!sheet.sheet) toast('Could not make the PDF on this device. Please try again.', 'danger');
     } finally {
         button.disabled = false;
         button.innerHTML = original;

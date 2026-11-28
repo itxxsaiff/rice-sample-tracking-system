@@ -1683,3 +1683,96 @@ td .mono {
 .date-filter .btn {
     z-index: 0;
 }
+
+/* Dispatches list: one card per dispatch (one buyer) with its samples inside. */
+.dispatch-cards {
+    padding: .75rem;
+    display: grid;
+    gap: .75rem;
+}
+
+.dispatch-card {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: #fff;
+    overflow: hidden;
+}
+
+.dispatch-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: .75rem 1rem;
+    background: #f7f9fc;
+    border-bottom: 1px solid var(--line);
+}
+
+.dispatch-line {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1.1fr) auto;
+    gap: .5rem 1rem;
+    align-items: center;
+    padding: .65rem 1rem;
+    cursor: pointer;
+}
+
+.dispatch-line+.dispatch-line {
+    border-top: 1px solid var(--line);
+}
+
+.dispatch-line:hover {
+    background: #fafbfd;
+}
+
+.dispatch-line-action {
+    text-align: right;
+}
+
+@media (max-width: 767.98px) {
+    .dispatch-cards {
+        padding: .5rem;
+    }
+
+    .dispatch-line {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .dispatch-line-status {
+        text-align: right;
+    }
+}
+
+.list-group-item.active-line {
+    background: #eef3f9;
+    box-shadow: inset 3px 0 0 var(--brand);
+}
+
+/* Menu sections that open and close with an arrow. */
+.sidebar-toggle {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    background: none;
+    border: 0;
+    text-align: left;
+    cursor: pointer;
+}
+
+.sidebar-toggle .bi {
+    font-size: .8rem;
+    transition: transform .2s ease;
+}
+
+.sidebar-toggle.collapsed .bi {
+    transform: rotate(-90deg);
+}
+
+.sidebar-toggle:hover {
+    color: #fff;
+}
+
+.offcanvas-nav .sidebar-toggle:hover {
+    color: var(--ink);
+}

@@ -1,5 +1,5 @@
 <x-layouts.app title="Dispatch Samples" :back="route('dispatches.index')" action-bar>
-    <x-page-header title="Dispatch Samples" subtitle="Send samples to buyers. Use “Add another dispatch” to send different samples to different buyers in one go — every sample–buyer pair is recorded separately." />
+    <x-page-header title="Dispatch Samples" subtitle="One dispatch = one buyer and the samples sent to them. Use “Add another dispatch” for another buyer. The buyer answers each sample separately." />
 
     @php
         $keys = array_keys($groups);

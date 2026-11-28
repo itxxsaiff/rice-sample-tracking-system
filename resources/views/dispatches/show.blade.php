@@ -7,7 +7,7 @@
                         <div class="d-flex gap-3 align-items-center">
                             <span class="stat-icon tone-blue"><i class="bi bi-send"></i></span>
                             <div>
-                                <div class="small-caps">Dispatch</div>
+                                <div class="small-caps">Dispatch {{ $dispatch->groupLabel() }}@if ($groupLines->count() > 1) · sample {{ $groupLines->search(fn ($l) => $l->id === $dispatch->id) + 1 }} of {{ $groupLines->count() }}@endif</div>
                                 <h1 class="h4 fw-bold mb-1 mono">{{ $dispatch->dispatch_number }}</h1>
                                 <x-status-badge :status="$dispatch->stageKey()">{{ $dispatch->stageLabel() }}</x-status-badge>
                             </div>
@@ -119,6 +119,19 @@
             @endif
         </div>
         <div class="col-lg-4">
+            @if ($groupLines->count() > 1)
+                <div class="card mb-4">
+                    <div class="card-header"><h2>In this dispatch <span class="badge rounded-pill text-bg-light border ms-1">{{ $groupLines->count() }}</span></h2></div>
+                    <div class="list-group list-group-flush">
+                        @foreach ($groupLines as $line)
+                            <a href="{{ route('dispatches.show', $line) }}" @class(['list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2 py-3', 'active-line' => $line->id === $dispatch->id])>
+                                <span class="min-w-0"><span class="d-block fw-medium text-truncate"><span class="mono">{{ $line->sample->sample_number }}</span> · {{ $line->sample->variety->name }}</span><span class="small text-muted mono">{{ $line->dispatch_number }}</span></span>
+                                <x-status-badge :status="$line->stageKey()">{{ $line->stageLabel() }}</x-status-badge>
+                            </a>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
             @if ($siblings->isNotEmpty())
                 <div class="card mb-4">
                     <div class="card-header"><h2>Same sample, other buyers</h2></div>

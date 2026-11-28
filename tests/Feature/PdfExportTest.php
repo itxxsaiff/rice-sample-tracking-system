@@ -49,7 +49,7 @@ class PdfExportTest extends TestCase
         $response = $this->actingAs($this->user)->get(route('records.pdf', ['type' => 'confirmations', 'mill_id' => $mill->id]));
 
         $this->assertPdf($response, 'records-confirmations');
-        $this->assertSame('Confirmed Orders', $this->pdfData['title']);
+        $this->assertSame('Confirmation Register', $this->pdfData['title']);
         $this->assertCount(30, $this->pdfData['records']); // not limited to one page of 25
         $this->assertEqualsCanonicalizing($mine->modelKeys(), $this->pdfData['records']->modelKeys());
         $this->assertSame($mill->label(), $this->pdfData['criteria']['Mill']);
@@ -82,7 +82,7 @@ class PdfExportTest extends TestCase
         // Samples sent (the default)
         $response = $this->actingAs($this->user)->get(route('buyers.pdf', [$buyer, 'part' => 'samples']));
         $this->assertPdf($response, 'buyer-aa-broker-samples');
-        $this->assertSame('Samples Sent', $this->pdfData['title']);
+        $this->assertSame('Buyer Dispatch Register', $this->pdfData['title']);
         $this->assertSame('samples', $this->pdfData['part']);
         $this->assertEqualsCanonicalizing([$confirmed->id, $pending->id], $this->pdfData['dispatches']->modelKeys());
         $this->assertSame('2', $this->pdfData['summary']['Samples sent']);
@@ -95,11 +95,12 @@ class PdfExportTest extends TestCase
         // Truck loadings with their photos
         $response = $this->actingAs($this->user)->get(route('buyers.pdf', [$buyer, 'part' => 'loadings']));
         $this->assertPdf($response, 'buyer-aa-broker-trucks');
-        $this->assertSame('Truck Loadings', $this->pdfData['title']);
+        $this->assertSame('Buyer Loading Register', $this->pdfData['title']);
         $this->assertSame([$truck->id], $this->pdfData['loadings']->modelKeys());
         $this->assertSame(['Trucks' => '1', 'Loaded' => '300 maund', 'Bags' => '480', 'Orders' => '1', 'Photos' => '1'], $this->pdfData['summary']);
         $html = view('pdf.buyer', $this->pdfData)->render();
-        $this->assertStringContainsString('Truck photos', $html);
+        $this->assertStringContainsString('Loading by order', $html);
+        $this->assertStringContainsString('truck-photos-grid', $html);
         $this->assertStringContainsString('src="data:image/jpeg;base64,', $html);
         $this->assertStringNotContainsString($confirmed->sample->mill->name, $html);
 
@@ -117,12 +118,12 @@ class PdfExportTest extends TestCase
         $dispatch = SampleDispatch::factory()->confirmed()->create(['sample_id' => $samples->first()->id]);
 
         $this->assertPdf($this->actingAs($this->user)->get(route('mills.pdf', [$mill, 'part' => 'samples'])), 'mill-safa-rice-mills-samples');
-        $this->assertSame('Mill Samples', $this->pdfData['title']);
+        $this->assertSame('Mill Sample Register', $this->pdfData['title']);
         $this->assertEqualsCanonicalizing($samples->modelKeys(), $this->pdfData['samples']->modelKeys());
         $this->assertSame(['Samples' => '2', 'Varieties' => (string) $samples->pluck('rice_variety_id')->unique()->count(), 'Sent to buyers' => '1', 'Not sent yet' => '1'], $this->pdfData['summary']);
 
         $this->assertPdf($this->actingAs($this->user)->get(route('mills.pdf', [$mill, 'part' => 'responses'])), 'mill-safa-rice-mills-responses');
-        $this->assertSame('Buyer Responses', $this->pdfData['title']);
+        $this->assertSame('Mill Response Register', $this->pdfData['title']);
         $this->assertSame([$dispatch->id], $this->pdfData['dispatches']->modelKeys());
         $this->assertSame('1', $this->pdfData['summary']['Confirmed']);
     }
@@ -156,10 +157,27 @@ class PdfExportTest extends TestCase
 
         $this->assertPdf($response, 'dispatches');
         $this->assertSame('Dispatch Register', $this->pdfData['title']);
-        $this->assertSame(['DSP-0009', 'DSP-0005'], $this->pdfData['records']->pluck('dispatch_number')->sort()->reverse()->values()->all());
+        $this->assertEqualsCanonicalizing(['DSP-0009', 'DSP-0005'], collect($this->pdfData['groups'])->map(fn ($g) => $g->first()->groupLabel())->all());
         $this->assertSame('Awaiting response', $this->pdfData['criteria']['List']);
         $this->assertSame('DSP-0005 – DSP-0010', $this->pdfData['criteria']['Dispatch no.']);
-        $this->assertSame('2', $this->pdfData['summary']['Records']);
+        $this->assertSame(['2', '2'], [$this->pdfData['summary']['Dispatches'], $this->pdfData['summary']['Samples sent']]);
+    }
+
+    public function test_dispatch_register_pdf_lists_each_dispatch_with_its_samples(): void
+    {
+        [$a, $b] = Sample::factory()->count(2)->create(['collection_date' => now()->subDays(3)]);
+        $buyer = Buyer::factory()->create();
+        $this->actingAs($this->user)->post(route('dispatches.store'), ['dispatches' => [
+            ['sample_ids' => [$a->id, $b->id], 'buyer_id' => $buyer->id, 'dispatch_date' => now()->toDateString()],
+        ]])->assertSessionHasNoErrors();
+
+        $this->get(route('dispatches.pdf'))->assertOk();
+        $this->assertCount(1, $this->pdfData['groups']);
+        $this->assertSame(['DSP-0001/1', 'DSP-0001/2'], $this->pdfData['groups'][0]->pluck('dispatch_number')->all());
+        $html = view('pdf.dispatches', $this->pdfData)->render();
+        $this->assertStringContainsString('rowspan="2"', $html);
+        $this->assertStringContainsString($a->sample_number, $html);
+        $this->assertStringContainsString($b->sample_number, $html);
     }
 
     public function test_samples_list_and_pdf_use_a_sample_number_range(): void

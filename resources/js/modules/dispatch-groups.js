@@ -28,14 +28,15 @@ export function initDispatchGroups() {
             const samples = group.querySelectorAll('[data-sample-chips] input[type="hidden"]').length;
             const buyers = group.querySelectorAll('[data-buyer-list] input:checked').length;
             const count = samples * buyers;
-            total += count;
+            total += count ? 1 : 0;
             group.querySelector('[data-sample-count]').textContent = samples;
             group.querySelector('[data-buyer-count]').textContent = buyers;
 
             const summary = group.querySelector('[data-group-summary]');
+            const buyerName = group.querySelector('[data-buyer-list] input:checked')?.closest('.choice-item')?.querySelector('.fw-medium')?.textContent;
             summary.querySelector('[data-summary-text]').textContent = count
-                ? `${plural(samples, 'sample')} × ${plural(buyers, 'buyer')} = ${plural(count, 'dispatch record')}`
-                : 'Select at least one sample and one buyer';
+                ? `1 dispatch: ${plural(samples, 'sample')} to ${buyerName}`
+                : 'Choose the samples and one buyer';
             summary.classList.toggle('alert-success', count > 0);
             summary.classList.toggle('alert-secondary', count === 0);
         });

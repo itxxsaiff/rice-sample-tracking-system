@@ -73,6 +73,7 @@ class SyncPresenter
     {
         return [
             'uuid' => $d->uuid, 'id' => $d->id, 'dispatch_number' => $d->dispatch_number,
+            'group_uuid' => $d->group_uuid ?? $d->uuid, 'group_number' => $d->group_number,
             'sample_uuid' => $d->sample?->uuid, 'buyer_uuid' => $d->buyer?->uuid,
             'dispatch_date' => $d->dispatch_date->toDateString(), 'notes' => $d->notes, 'status' => $d->status->value,
             'confirmed_quantity' => $d->confirmed_quantity !== null ? (float) $d->confirmed_quantity : null,
