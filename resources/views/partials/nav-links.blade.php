@@ -30,6 +30,9 @@
     ];
 @endphp
 <a href="{{ route('dashboard') }}" @class(['sidebar-link', 'active' => request()->routeIs('dashboard')])><i class="bi bi-grid-1x2"></i><span>Dashboard</span></a>
+@if (Route::has('assistant.index') && $user?->can('use-ai-assistant'))
+    <a href="{{ route('assistant.index') }}" @class(['sidebar-link', 'active' => request()->routeIs('assistant.*')])><i class="bi bi-stars"></i><span>AI Assistant</span></a>
+@endif
 @foreach ($sections as $key => [$heading, $links])
     @php
         $links = array_filter($links, fn ($l) => Route::has($l[0]) && (($l[5] ?? null) !== 'admin' || $user?->isAdmin()));

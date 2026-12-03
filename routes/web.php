@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AssistantController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\BuyerController;
 use App\Http\Controllers\DashboardController;
@@ -79,6 +80,17 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('mills', [LookupController::class, 'mills'])->name('mills');
         Route::get('buyers', [LookupController::class, 'buyers'])->name('buyers');
         Route::get('samples', [LookupController::class, 'samples'])->name('samples');
+    });
+
+    // AI Business Assistant (each user only sees their own chats; changes need the user's Confirm).
+    Route::prefix('assistant')->name('assistant.')->middleware('can:use-ai-assistant')->group(function () {
+        Route::get('/', [AssistantController::class, 'index'])->name('index');
+        Route::get('conversations', [AssistantController::class, 'conversations'])->name('conversations');
+        Route::get('conversations/{conversation}', [AssistantController::class, 'show'])->name('conversations.show');
+        Route::delete('conversations/{conversation}', [AssistantController::class, 'destroy'])->name('conversations.destroy');
+        Route::post('messages', [AssistantController::class, 'send'])->middleware('throttle:ai-assistant')->name('messages.store');
+        Route::post('actions/{action}/confirm', [AssistantController::class, 'confirm'])->middleware('throttle:30,1')->name('actions.confirm');
+        Route::post('actions/{action}/cancel', [AssistantController::class, 'cancel'])->middleware('throttle:30,1')->name('actions.cancel');
     });
 
     Route::prefix('settings')->middleware('admin')->group(function () {

@@ -8,6 +8,7 @@ import { initQuickAdd } from './modules/quick-add';
 import { initSampleRows } from './modules/sample-rows';
 import { initResponseForm } from './modules/response';
 import { initOfflineBridge } from './offline/bridge';
+import { initAssistant } from './modules/assistant';
 
 window.bootstrap = bootstrap;
 
@@ -21,4 +22,5 @@ document.addEventListener('DOMContentLoaded', () => {
     initSampleRows();
     initResponseForm();
     initOfflineBridge();
+    initAssistant();
 });
