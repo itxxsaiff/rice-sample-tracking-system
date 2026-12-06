@@ -515,6 +515,17 @@ class AiAssistantTest extends TestCase
         $this->assertSame(['hello', 'again', 'and again'], collect($input)->pluck('content')->all());
     }
 
+    public function test_no_credit_left_is_reported_as_such_and_not_retried(): void
+    {
+        $this->fakeOpenAi(self::error(429, 'credit_balance_exhausted', 'You have no credits remaining. Add credits to continue using the API.'));
+
+        $reply = $this->send('hello')->assertOk();
+
+        $this->assertSame('quota', $reply->json('messages.1.error'));
+        $this->assertStringContainsString('run out of credit', $reply->json('messages.1.content'));
+        Http::assertSentCount(1);
+    }
+
     public function test_busy_and_unreachable_service_is_retried_then_explained(): void
     {
         $this->fakeOpenAi(self::error(429, 'rate_limit_exceeded'), ['__status' => 500, 'body' => ['error' => ['message' => 'Server error']]], self::text('Done after retry.'));

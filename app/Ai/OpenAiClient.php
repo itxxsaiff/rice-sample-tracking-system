@@ -91,7 +91,7 @@ class OpenAiClient
             return false;
         }
 
-        return $response->serverError() || ($response->status() === 429 && $this->errorCode($response) !== 'insufficient_quota');
+        return $response->serverError() || ($response->status() === 429 && ! $this->isOutOfCredit($response));
     }
 
     private function failure(Response $response): AiException
@@ -105,12 +105,22 @@ class OpenAiClient
         ]);
 
         return match (true) {
-            $code === 'insufficient_quota' || $code === 'billing_hard_limit_reached' => AiException::for(AiException::QUOTA),
+            $this->isOutOfCredit($response) => AiException::for(AiException::QUOTA),
             $response->status() === 401, $response->status() === 403 => AiException::for(AiException::AUTH),
             $response->status() === 429 => AiException::for(AiException::RATE_LIMITED),
             $response->status() === 400, $response->status() === 404, $response->status() === 422 => AiException::for(AiException::BAD_REQUEST),
             default => AiException::for(AiException::UNAVAILABLE),
         };
+    }
+
+    /** insufficient_quota, credit_balance_exhausted, billing_hard_limit_reached … (OpenAI uses several codes). */
+    private function isOutOfCredit(Response $response): bool
+    {
+        $code = strtolower((string) $this->errorCode($response));
+        $message = strtolower((string) $response->json('error.message'));
+
+        return (bool) preg_match('/quota|credit|billing/', $code)
+            || str_contains($message, 'no credits') || str_contains($message, 'exceeded your current quota');
     }
 
     private function errorCode(Response $response): ?string
