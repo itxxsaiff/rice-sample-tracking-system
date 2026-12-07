@@ -67,6 +67,7 @@ async function build(db, form) {
                             mill_id: await toUuid(db, 'mills', g('mill_id')), rice_variety_id: await toUuid(db, 'varieties', g('rice_variety_id')),
                             collection_date: g('collection_date'),
                             notes: nullable(g('notes')),
+                            ...lotFields(g('lot_quantity'), g('lot_unit'), g('lot_bag_kg')),
                         },
                     },
                     summary: 'New sample',
@@ -162,4 +163,10 @@ export function initFormCapture() {
         } catch { /* ignore */ }
         location.href = `/#${built.open}`;
     }, true);
+}
+
+/** "Available quantity" of a sample (blank = not given; the bag size only for bags). */
+export function lotFields(quantity, unit, bagKg) {
+    if (quantity === undefined || quantity === null || String(quantity).trim() === '') return { lot_quantity: null, lot_unit: null, lot_bag_kg: null };
+    return { lot_quantity: Number(quantity), lot_unit: unit || 'bag', lot_bag_kg: (unit || 'bag') === 'bag' ? Number(bagKg) || null : null };
 }

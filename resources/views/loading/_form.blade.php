@@ -12,7 +12,7 @@
     <div class="form-section-title"><i class="bi bi-truck"></i> Truck</div>
     <div class="row">
         <x-form.input class="col-6 mb-3" name="truck_number" label="Truck number" :value="$loading->truck_number" required placeholder="e.g. TLE-1234" autocapitalize="characters" autocomplete="off" />
-        <x-form.input class="col-6 mb-3" name="loading_date" type="date" label="Loading date" :value="$loading->loading_date" required max="{{ now()->format('Y-m-d') }}" />
+        <x-form.input class="col-6 mb-3" name="loading_date" type="date" label="Loading date" :value="$loading->loading_date" required />
         <x-form.input class="col-6 mb-3" name="driver_name" label="Driver name" :value="$loading->driver_name" autocapitalize="words" />
         <x-form.input class="col-6 mb-3" name="driver_phone" type="tel" label="Driver phone" :value="$loading->driver_phone" inputmode="tel" />
     </div>

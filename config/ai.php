@@ -40,6 +40,17 @@ return [
     // Who may use the assistant: "all" active users, or "admin" only.
     'allowed_roles' => env('AI_ALLOWED_ROLES', 'all'),
 
+    // Voice messages: speech-to-text model, longest recording (seconds), and prices for the estimate:
+    // [USD per 1M audio input tokens, USD per 1M text output tokens, USD per minute when only the duration is known].
+    'voice' => (bool) env('AI_VOICE_ENABLED', true),
+    'transcribe_model' => env('OPENAI_TRANSCRIBE_MODEL', 'gpt-4o-mini-transcribe'),
+    'max_voice_seconds' => 120,
+    'transcribe_prices' => [
+        'gpt-4o-mini-transcribe' => [3.00, 5.00, 0.003],
+        'gpt-4o-transcribe' => [6.00, 10.00, 0.006],
+        'whisper-1' => [0, 0, 0.006],
+    ],
+
     // Unconfirmed record cards expire after this many minutes.
     'action_ttl_minutes' => 120,
 

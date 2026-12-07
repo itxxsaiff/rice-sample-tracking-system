@@ -36,6 +36,7 @@ class ToolRegistry
         Tools\DispatchSamplesTool::class,
         Tools\RecordResponseTool::class,
         Tools\RecordLoadingTool::class,
+        Tools\SetSampleActiveTool::class,
     ];
 
     /** @var array<string, Tool>|null */

@@ -65,6 +65,9 @@ class SyncPresenter
             'collection_date' => $s->collection_date->toDateString(),
             'quantity' => $s->quantity !== null ? (float) $s->quantity : null, 'quantity_unit' => $s->quantity_unit,
             'notes' => $s->notes, 'has_photo' => (bool) $s->photo_path, 'version' => (int) $s->version,
+            'is_active' => (bool) $s->is_active, 'inactive_reason' => $s->deactivated_reason,
+            'lot_quantity' => $s->lot_quantity !== null ? (float) $s->lot_quantity : null, 'lot_unit' => $s->lot_unit,
+            'lot_bag_kg' => $s->lot_bag_kg !== null ? (float) $s->lot_bag_kg : null,
             'created_at' => $s->created_at?->toIso8601String(),
         ];
     }

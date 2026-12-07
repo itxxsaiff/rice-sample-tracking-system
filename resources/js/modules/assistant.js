@@ -297,6 +297,19 @@ export function initAssistant() {
         }
     }
 
+    /** After a confirmation the assistant continues with the rest of the request (e.g. the sample after its new mill). */
+    async function carryOn(continueUrl) {
+        setBusy(true);
+        const wait = typing();
+        try {
+            const data = await requestJson(continueUrl, { method: 'POST' });
+            if (data.message) append([data.message]);
+        } catch { /* the confirmation itself is saved; nothing else to show */ } finally {
+            wait.remove();
+            setBusy(false);
+        }
+    }
+
     async function useCard(button, kind) {
         const cardEl = button.closest('[data-action-id]');
         cardEl.querySelectorAll('button').forEach((b) => { b.disabled = true; });
@@ -305,6 +318,7 @@ export function initAssistant() {
             const data = await requestJson(url(kind, cardEl.dataset.actionId), { method: 'POST' });
             cardEl.replaceWith(card(data.card));
             if (data.message) append([data.message]);
+            if (data.continue) await carryOn(data.continue);
         } catch (error) {
             cardEl.querySelectorAll('button').forEach((b) => { b.disabled = false; });
             if (kind === 'confirm') button.innerHTML = '<i class="bi bi-check2 me-1"></i>Confirm';
@@ -350,6 +364,106 @@ export function initAssistant() {
         if (cancelBtn) useCard(cancelBtn, 'cancel');
     });
 
+    initVoice({ root, api, form, setBusy, isBusy: () => busy, send });
+
     if (root.dataset.initial) openChat(root.dataset.initial);
     else if (!input.disabled && window.matchMedia('(pointer: fine)').matches) input.focus();
+}
+
+/**
+ * Voice messages: record with the microphone, the server turns the speech into
+ * text (OpenAI), and the text is sent like a typed message. Works in English,
+ * Urdu and both mixed.
+ */
+function initVoice({ root, api, form, setBusy, isBusy, send }) {
+    const button = root.querySelector('[data-voice]');
+    const bar = root.querySelector('[data-recording]');
+    if (!button || !bar || !api.voice) return;
+    if (!navigator.mediaDevices?.getUserMedia || typeof window.MediaRecorder !== 'function') return; // old browser: typing only
+    button.hidden = false;
+
+    const timeEl = bar.querySelector('[data-rec-time]');
+    const label = bar.querySelector('[data-rec-label]');
+    const maxSeconds = 120;
+    let recorder = null;
+    let stream = null;
+    let chunks = [];
+    let started = 0;
+    let timer = null;
+    let cancelled = false;
+
+    const pickType = () => ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus']
+        .find((t) => MediaRecorder.isTypeSupported?.(t)) || '';
+    const showBar = (on) => {
+        bar.hidden = !on;
+        form.classList.toggle('is-recording', on);
+    };
+    const stopTracks = () => { stream?.getTracks().forEach((t) => t.stop()); stream = null; };
+    const tick = () => {
+        const s = Math.floor((Date.now() - started) / 1000);
+        timeEl.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+        if (s >= maxSeconds) recorder?.state === 'recording' && recorder.stop();
+    };
+
+    async function start() {
+        if (isBusy() || recorder) return;
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+        } catch (error) {
+            window.appToast?.(error?.name === 'NotAllowedError'
+                ? 'Microphone permission is off. Allow the microphone for this site in the browser settings, then try again.'
+                : 'The microphone could not be started on this device.', 'warning');
+            return;
+        }
+        const type = pickType();
+        recorder = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+        chunks = [];
+        cancelled = false;
+        recorder.ondataavailable = (e) => { if (e.data?.size) chunks.push(e.data); };
+        recorder.onstop = finish;
+        recorder.start(250);
+        started = Date.now();
+        timeEl.textContent = '0:00';
+        label.textContent = 'Listening… speak in English or Urdu';
+        timer = setInterval(tick, 250);
+        showBar(true);
+    }
+
+    async function finish() {
+        clearInterval(timer);
+        stopTracks();
+        const seconds = (Date.now() - started) / 1000;
+        const type = recorder?.mimeType || chunks[0]?.type || 'audio/webm';
+        recorder = null;
+        if (cancelled || seconds < 0.6 || !chunks.length) { showBar(false); return; }
+
+        const blob = new Blob(chunks, { type });
+        const ext = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
+        const body = new FormData();
+        body.append('audio', blob, `voice.${ext}`);
+        body.append('seconds', seconds.toFixed(1));
+
+        label.textContent = 'Turning your voice into text…';
+        bar.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+        setBusy(true);
+        try {
+            const data = await requestJson(api.voice, { method: 'POST', body });
+            setBusy(false);
+            showBar(false);
+            await send(data.text);
+        } catch (error) {
+            setBusy(false);
+            showBar(false);
+            window.appToast?.(error.message, 'danger');
+        } finally {
+            bar.querySelectorAll('button').forEach((b) => { b.disabled = false; });
+        }
+    }
+
+    button.addEventListener('click', start);
+    bar.querySelector('[data-rec-stop]').addEventListener('click', () => recorder?.state === 'recording' && recorder.stop());
+    bar.querySelector('[data-rec-cancel]').addEventListener('click', () => {
+        cancelled = true;
+        if (recorder?.state === 'recording') recorder.stop(); else showBar(false);
+    });
 }

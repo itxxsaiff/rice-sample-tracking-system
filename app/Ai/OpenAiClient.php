@@ -79,6 +79,46 @@ class OpenAiClient
         return $data;
     }
 
+    /**
+     * Speech to text (POST /audio/transcriptions). Mixed Urdu / English speech is
+     * written the way people type it here (Roman Urdu and English) thanks to the prompt.
+     *
+     * @throws AiException
+     */
+    public function transcribe(string $path, string $filename, string $prompt = ''): array
+    {
+        if (! $this->configured()) {
+            throw AiException::for(AiException::NOT_CONFIGURED);
+        }
+
+        try {
+            $response = Http::withToken((string) config('ai.api_key'))
+                ->when(config('ai.organization'), fn ($http, $org) => $http->withHeaders(['OpenAI-Organization' => $org]))
+                ->acceptJson()
+                ->timeout((int) config('ai.timeout', 60))
+                ->connectTimeout(10)
+                ->retry(2, 1000, fn (Throwable $e) => $this->shouldRetry($e), throw: false)
+                ->attach('file', fopen($path, 'r'), $filename)
+                ->post(config('ai.base_url').'/audio/transcriptions', array_filter([
+                    'model' => config('ai.transcribe_model'),
+                    'prompt' => $prompt ?: null,
+                    'response_format' => 'json',
+                ]));
+        } catch (ConnectionException $e) {
+            Log::warning('OpenAI transcription connection failed', ['error' => $e->getMessage()]);
+
+            throw AiException::for(AiException::UNAVAILABLE);
+        }
+
+        if ($response->failed()) {
+            throw $this->failure($response);
+        }
+
+        $data = $response->json();
+
+        return is_array($data) && isset($data['text']) ? $data : throw AiException::for(AiException::UNAVAILABLE);
+    }
+
     /** Connection problems, server errors and short rate limits are worth one more try; no credit is not. */
     private function shouldRetry(Throwable $e): bool
     {

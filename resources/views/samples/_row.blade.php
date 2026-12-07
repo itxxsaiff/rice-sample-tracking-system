@@ -14,7 +14,8 @@
                        :value="$millId" :display="$mill ? $mill->name.' — '.$mill->city : null"
                        placeholder="Search mill name or city" quick-add="#quickMillModal" quick-label="New mill" />
         <x-form.variety-select class="col-md-6 mb-3" :name="$base.'[rice_variety_id]'" :options="$varieties" :value="$row['rice_variety_id'] ?? null" />
-        <x-form.input class="col-md-6 mb-3" :name="$base.'[collection_date]'" type="date" label="Collection date" :value="$row['collection_date'] ?? now()->format('Y-m-d')" required max="{{ now()->format('Y-m-d') }}" data-row-date />
-        <x-form.textarea class="col-md-6 mb-0" :name="$base.'[notes]'" label="Notes" :value="$row['notes'] ?? null" rows="1" placeholder="Moisture, broken %, colour, price indication…" />
+        <x-form.input class="col-md-6 mb-3" :name="$base.'[collection_date]'" type="date" label="Collection date" :value="$row['collection_date'] ?? now()->format('Y-m-d')" required data-row-date />
+        <x-form.textarea class="col-md-6 mb-3" :name="$base.'[notes]'" label="Notes" :value="$row['notes'] ?? null" rows="1" placeholder="Moisture, broken %, colour, price indication…" />
+        @include('samples._lot', ['prefix' => $base, 'values' => $row])
     </div>
 </div>

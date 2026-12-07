@@ -5,6 +5,7 @@ namespace App\Ai\Tools;
 use App\Models\Loading;
 use App\Models\Sample;
 use App\Models\SampleDispatch;
+use App\Support\Quantity;
 use App\Support\ReferenceNumber;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
@@ -51,6 +52,9 @@ final class Describe
             'mill_id' => $s->mill_id,
             'variety' => $s->variety?->name,
             'notes' => $s->notes ? mb_substr($s->notes, 0, 200) : null,
+            'offered_quantity' => $s->lotLabel(),
+            'active' => $s->is_active ? null : false,
+            'inactive_reason' => $s->is_active ? null : ($s->deactivated_reason === 'sold_out' ? 'fully loaded' : 'switched off by a user'),
             'url' => route('samples.show', $s, false),
         ], fn ($v) => $v !== null && $v !== '');
     }
@@ -91,11 +95,7 @@ final class Describe
     /** SQL: the quantity converted to maund (1 maund = 40 kg). */
     public static function maundSql(string $quantity, string $unit): string
     {
-        $cases = collect(config('rice.unit_kg'))
-            ->map(fn ($kg, $u) => "WHEN '{$u}' THEN {$quantity} * ".((float) $kg / 40))
-            ->join(' ');
-
-        return "CASE {$unit} {$cases} ELSE 0 END";
+        return Quantity::maundSql($quantity, $unit);
     }
 
     /** SQL: "2026-12" from a date column (MySQL / SQLite / PostgreSQL). */

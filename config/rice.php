@@ -19,6 +19,14 @@ return [
         'pouch' => 'Pouches',
     ],
 
+    // Units for the quantity a mill is offering with a sample (e.g. 2000 bags of 40 kg).
+    'lot_units' => [
+        'bag' => 'Bags',
+        'maund' => 'Maund',
+        'kg' => 'Kg',
+        'ton' => 'Ton',
+    ],
+
     // Units for confirmed purchase and actual loaded quantities (1 maund = 40 kg).
     'quantity_units' => [
         'maund' => 'Maund',

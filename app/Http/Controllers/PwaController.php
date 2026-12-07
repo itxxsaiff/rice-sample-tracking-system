@@ -51,6 +51,7 @@ class PwaController extends Controller
             'max_days_without_server' => config('offline.max_days_without_server'),
             'prefixes' => config('rice.prefixes'),
             'unit_kg' => config('rice.unit_kg'),
+            'lot_units' => config('rice.lot_units'),
             'sample_number_start' => config('rice.number_start.sample'),
         ];
 

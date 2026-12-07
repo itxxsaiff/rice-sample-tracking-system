@@ -73,7 +73,7 @@ class SampleTest extends TestCase
 
         $this->actingAs($this->user)->post(route('samples.store'), ['samples' => [
             'r0' => $this->row($mill, $variety),
-            'r1' => ['collection_date' => now()->addDays(3)->toDateString()],
+            'r1' => ['collection_date' => 'not a date'],
         ]])->assertSessionHasErrors(['samples.r1.mill_id', 'samples.r1.rice_variety_id', 'samples.r1.collection_date']);
 
         $this->assertSame(0, Sample::count());

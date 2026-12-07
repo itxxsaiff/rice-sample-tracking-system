@@ -13,7 +13,9 @@ use Throwable;
 
 class SampleService
 {
-    private const FIELDS = ['mill_id', 'rice_variety_id', 'collection_date', 'quantity', 'quantity_unit', 'notes'];
+    private const FIELDS = ['mill_id', 'rice_variety_id', 'collection_date', 'quantity', 'quantity_unit', 'notes', 'lot_quantity', 'lot_unit', 'lot_bag_kg'];
+
+    public function __construct(private readonly SampleStockService $stock) {}
 
     /** Paths written during the current operation, removed again if it fails. */
     private array $storedPaths = [];
@@ -51,12 +53,16 @@ class SampleService
             if ($sample->quantity === null) {
                 $sample->quantity_unit = null;
             }
+            $this->tidyLot($sample);
 
             $changes = array_keys($sample->getDirty());
             $sample->save();
 
             if ($changes) {
                 $sample->recordActivity('updated', "Updated sample {$sample->sample_number}", ['fields' => $changes]);
+            }
+            if (array_intersect($changes, ['lot_quantity', 'lot_unit', 'lot_bag_kg'])) {
+                $this->stock->refresh($sample);
             }
 
             return $sample;
@@ -92,10 +98,22 @@ class SampleService
             $sample->quantity_unit = config('rice.sample_default.unit');
         }
 
+        $this->tidyLot($sample);
         $sample->save();
         $sample->recordActivity('created', "Recorded sample {$sample->sample_number} from {$sample->mill->name}");
 
         return $sample;
+    }
+
+    /** No unit without a quantity; a bag size only for bags. */
+    private function tidyLot(Sample $sample): void
+    {
+        if ($sample->lot_quantity === null) {
+            $sample->lot_unit = null;
+        }
+        if ($sample->lot_unit !== 'bag') {
+            $sample->lot_bag_kg = null;
+        }
     }
 
     private function storePhoto(UploadedFile $file): string

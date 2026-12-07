@@ -5,6 +5,7 @@ import { pdfButton, runExport, samplesReport } from '../reports';
 import { sampleLabel } from '../store';
 import { cfg, detail, empty, fmtDate, go, h, inNumberRange, matches, numberRange, newestFirst, pageHeader, pendingBadge, qty, savedToast, stageBadge, today } from '../util';
 import { saveDirectory } from './directory';
+import { lotFields } from '../../capture';
 
 /** Samples — offline. */
 
@@ -42,14 +43,23 @@ export function samplesList(ctx, params, query) {
     };
 }
 
+/** Inactive samples stay in the list but cannot be dispatched. */
+const inactiveBadge = (s) => (s.is_active === false ? `<span class="badge rounded-pill text-bg-light border text-muted">${s.inactive_reason === 'sold_out' ? 'Inactive · fully loaded' : 'Inactive'}</span> ` : '');
+
+function lotLabel(s) {
+    if (s.lot_quantity == null) return null;
+    const n = Number(s.lot_quantity).toLocaleString('en-US');
+    return s.lot_unit === 'bag' ? `${n} bags × ${Number(s.lot_bag_kg)} kg` : `${n} ${s.lot_unit}`;
+}
+
 function sampleItem(ctx, s) {
     const l = sampleLabel(ctx, s);
     const sent = ctx.dispatchesOf(s.uuid).length;
     return `<a href="#/samples/${h(s.uuid)}" class="list-group-item list-group-item-action py-3">
-        <div class="d-flex justify-content-between gap-2"><span class="min-w-0"><span class="fw-semibold mono">${h(l.number)}</span> <span class="badge text-bg-light border">${h(l.variety)}</span> ${pendingBadge(s)}
+        <div class="d-flex justify-content-between gap-2"><span class="min-w-0"><span class="fw-semibold mono">${h(l.number)}</span> <span class="badge text-bg-light border">${h(l.variety)}</span> ${inactiveBadge(s)}${pendingBadge(s)}
         <span class="d-block small text-muted text-truncate">${h(l.mill)}${l.city ? `, ${h(l.city)}` : ''}</span></span>
         <span class="small text-muted text-nowrap">${fmtDate(s.collection_date)}</span></div>
-        <div class="small text-muted mt-1">${h(qty(s.quantity, s.quantity_unit) || '')}${sent ? ` · sent to ${sent} buyer${sent > 1 ? 's' : ''}` : ' · not sent'}</div></a>`;
+        <div class="small text-muted mt-1">${h(lotLabel(s) || qty(s.quantity, s.quantity_unit) || '')}${sent ? ` · sent to ${sent} buyer${sent > 1 ? 's' : ''}` : ' · not sent'}</div></a>`;
 }
 
 export function sampleShow(ctx, { id }) {
@@ -74,15 +84,16 @@ export function sampleShow(ctx, { id }) {
             <div class="card mb-4"><div class="card-body">
                 <div class="d-flex flex-wrap gap-3 justify-content-between align-items-start">
                     <div class="d-flex gap-3 align-items-center"><span class="stat-icon tone-navy"><i class="bi bi-basket"></i></span>
-                        <div><div class="small-caps">Sample</div><h1 class="h4 fw-bold mb-0 mono">${h(l.number)}</h1>${pendingBadge(s)}</div></div>
-                    <div class="page-actions"><a href="#/dispatches/new?sample=${h(s.uuid)}" class="btn btn-primary"><i class="bi bi-send"></i> Dispatch</a></div>
+                        <div><div class="small-caps">Sample</div><h1 class="h4 fw-bold mb-0 mono">${h(l.number)}</h1>${inactiveBadge(s)}${pendingBadge(s)}</div></div>
+                    ${s.is_active === false ? '' : `<div class="page-actions"><a href="#/dispatches/new?sample=${h(s.uuid)}" class="btn btn-primary"><i class="bi bi-send"></i> Dispatch</a></div>`}
                 </div><hr>
                 <dl class="detail-list">
                     ${detail('Rice mill', `<a href="#/mills/${h(s.mill_uuid)}">${h(l.mill)}</a>`)}
                     ${detail('City', h(l.city || '—'))}
                     ${detail('Variety', h(l.variety))}
                     ${detail('Collected', fmtDate(s.collection_date))}
-                    ${detail('Quantity', h(qty(s.quantity, s.quantity_unit) || '—'))}
+                    ${detail('Sample size', h(qty(s.quantity, s.quantity_unit) || '—'))}
+                    ${lotLabel(s) ? detail('Offered by the mill', h(lotLabel(s))) : ''}
                     ${s.notes ? detail('Notes', h(s.notes), true) : ''}
                 </dl></div></div>
             <div class="card"><div class="card-header"><h2>Dispatched to buyers <span class="badge rounded-pill text-bg-light border ms-1">${dispatches.length}</span></h2></div>
@@ -113,10 +124,23 @@ function sampleRow(ctx, key, row = {}) {
             <div class="col-md-6 mb-3 quick-scope"><div class="d-flex justify-content-between align-items-end gap-2"><label class="form-label required" for="o_${n('rice_variety_id').replace(/[^a-z0-9]+/gi, '_')}">Rice variety</label>
                 <button type="button" class="btn btn-link btn-sm p-0 mb-1 text-decoration-none" data-local-quick-add="variety"><i class="bi bi-plus-circle"></i> New variety</button></div>
                 ${select(n('rice_variety_id'), '', ctx.varietyOptions(), { value: row.rice_variety_id || '', placeholder: 'Select variety', required: true, cls: '', attrs: 'data-variety-select' })}</div>
-            ${input(n('collection_date'), 'Collection date', { type: 'date', value: row.collection_date || today(), required: true, cls: 'col-md-6 mb-3', attrs: `max="${today()}" data-row-date` })}
+            ${input(n('collection_date'), 'Collection date', { type: 'date', value: row.collection_date || today(), required: true, cls: 'col-md-6 mb-3', attrs: 'data-row-date' })}
 
-            ${textarea(n('notes'), 'Notes', { rows: 1, cls: 'col-md-6 mb-0', placeholder: 'Moisture, broken %, colour, price indication…' })}
+            ${textarea(n('notes'), 'Notes', { rows: 1, cls: 'col-md-6 mb-3', placeholder: 'Moisture, broken %, colour, price indication…' })}
+            ${lotInputs(n)}
         </div></div>`;
+}
+
+/** "Available quantity": e.g. 2000 bags of 40 kg (optional; same as the online form). */
+function lotInputs(n) {
+    const sizes = Object.fromEntries(Object.keys(cfg().packing_types || {}).map((p) => [String(parseFloat(p)), p]));
+    return `<div class="col-12 mb-0" data-lot><label class="form-label">Available quantity <span class="text-muted fw-normal small">(optional)</span></label>
+        <div class="row g-2">
+            ${input(n('lot_quantity'), '', { type: 'number', cls: 'col-5 col-md-4 mb-0', placeholder: 'e.g. 2000', attrs: 'step="0.01" min="0" inputmode="decimal" aria-label="Available quantity"' })}
+            ${select(n('lot_unit'), '', cfg().lot_units || { bag: 'Bags', maund: 'Maund' }, { value: 'bag', cls: 'col-3 col-md-3 mb-0', attrs: 'data-lot-unit aria-label="Unit"' })}
+            ${select(n('lot_bag_kg'), '', sizes, { value: '40', cls: 'col-4 col-md-3 mb-0', attrs: 'data-lot-bag aria-label="Bag size"' })}
+        </div>
+        <div class="form-text">When this whole quantity has been loaded on trucks, the sample becomes inactive automatically.</div></div>`;
 }
 
 /** Client-side copy of the server rules for one sample (the server re-validates on sync). */
@@ -125,7 +149,7 @@ function validateSample(ctx, row, prefix, errors) {
     if (!row.mill_id || !ctx.mill(row.mill_id)) errors[n('mill_id')] = 'Choose the mill this sample came from.';
     if (!row.rice_variety_id) errors[n('rice_variety_id')] = 'Choose the rice variety.';
     if (!row.collection_date) errors[n('collection_date')] = 'The collection date is required.';
-    else if (row.collection_date > today()) errors[n('collection_date')] = 'The collection date cannot be in the future.';
+    if (row.lot_quantity !== '' && !(Number(row.lot_quantity) > 0)) errors[n('lot_quantity')] = 'Enter the available quantity, or leave it empty.';
 }
 
 function wireQuickAdds(ctx, root) {
@@ -205,6 +229,9 @@ export function sampleNew(ctx, params, query) {
             });
             wireQuickAdds(ctx, root);
             addRow({ mill_id: millUuid });
+            // The bag size only matters for bags.
+            const syncLot = (sel) => sel.closest('[data-lot]').querySelector('[data-lot-bag]').closest('.col-4').classList.toggle('d-none', sel.value !== 'bag');
+            form.addEventListener('change', (e) => { if (e.target.matches('[data-lot-unit]')) syncLot(e.target); });
 
             form.addEventListener('submit', async (e) => {
                 e.preventDefault();
@@ -212,7 +239,7 @@ export function sampleNew(ctx, params, query) {
                 const errors = {};
                 const entries = [...rows.querySelectorAll('.sample-row')].map((el) => {
                     const prefix = `samples[${el.dataset.key}]`;
-                    const row = Object.fromEntries(['mill_id', 'rice_variety_id', 'collection_date', 'notes'].map((f) => [f, data[`${prefix}[${f}]`] ?? '']));
+                    const row = Object.fromEntries(['mill_id', 'rice_variety_id', 'collection_date', 'notes', 'lot_quantity', 'lot_unit', 'lot_bag_kg'].map((f) => [f, data[`${prefix}[${f}]`] ?? '']));
                     validateSample(ctx, row, prefix, errors);
                     return row;
                 });
@@ -225,6 +252,7 @@ export function sampleNew(ctx, params, query) {
                         type: 'sample.create',
                         payload: { uuid: id, fields: {
                             mill_id: row.mill_id, rice_variety_id: row.rice_variety_id, collection_date: row.collection_date, notes: row.notes || null,
+                            ...lotFields(row.lot_quantity, row.lot_unit, row.lot_bag_kg),
                         } },
                         summary: `New sample from ${ctx.mill(row.mill_id).name}`,
                     });

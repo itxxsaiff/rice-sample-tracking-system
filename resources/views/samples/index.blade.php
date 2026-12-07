@@ -27,11 +27,18 @@
                     </select>
                 </div>
                 <x-number-range :from="$filters['from_no'] ?? null" :to="$filters['to_no'] ?? null" prefix="SMP" label="Sample no." />
-                <div class="col-12 col-lg-6">
+                <div class="col-6 col-lg-3">
                     <select name="sent" class="form-select" aria-label="Dispatch status">
                         <option value="">Sent &amp; not sent</option>
                         <option value="no" @selected(($filters['sent'] ?? '') === 'no')>Not sent yet</option>
                         <option value="yes" @selected(($filters['sent'] ?? '') === 'yes')>Sent to buyers</option>
+                    </select>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <select name="active" class="form-select" aria-label="Active or inactive">
+                        <option value="">Active &amp; inactive</option>
+                        <option value="yes" @selected(($filters['active'] ?? '') === 'yes')>Active only</option>
+                        <option value="no" @selected(($filters['active'] ?? '') === 'no')>Inactive only</option>
                     </select>
                 </div>
                 @if ($filterMill)

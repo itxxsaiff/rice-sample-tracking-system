@@ -22,18 +22,18 @@ class SampleRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'collection_date' => ['required', 'date', 'before_or_equal:today'],
+            'collection_date' => ['required', 'date'],
             ...SampleRules::fields(currentVarietyId: $this->route('sample')?->rice_variety_id),
         ];
     }
 
-    public function messages(): array
-    {
-        return ['collection_date.before_or_equal' => 'The collection date cannot be in the future.'];
-    }
-
     public function attributes(): array
     {
-        return ['mill_id' => 'mill', 'rice_variety_id' => 'variety'];
+        return ['mill_id' => 'mill', 'rice_variety_id' => 'variety', 'lot_quantity' => 'available quantity', 'lot_unit' => 'unit', 'lot_bag_kg' => 'bag size'];
+    }
+
+    public function messages(): array
+    {
+        return ['lot_bag_kg.required_if' => 'Choose the bag size.'];
     }
 }

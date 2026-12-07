@@ -51,7 +51,7 @@
         </div>
     </div>
     <div class="row mt-3">
-        <x-form.input class="col-md-4 mb-3" :name="$base.'[dispatch_date]'" type="date" label="Dispatch date" :value="$group['dispatch_date'] ?? now()->format('Y-m-d')" required max="{{ now()->format('Y-m-d') }}" data-group-date />
+        <x-form.input class="col-md-4 mb-3" :name="$base.'[dispatch_date]'" type="date" label="Dispatch date" :value="$group['dispatch_date'] ?? now()->format('Y-m-d')" required data-group-date />
         <x-form.input class="col-md-8 mb-3" :name="$base.'[notes]'" label="Notes" :value="$group['notes'] ?? null" placeholder="Courier, tracking no., who carried it…" />
     </div>
     <div class="alert alert-secondary mb-0 d-flex align-items-center gap-2" data-group-summary>

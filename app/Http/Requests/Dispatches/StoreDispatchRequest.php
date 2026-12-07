@@ -22,7 +22,7 @@ class StoreDispatchRequest extends FormRequest
             'sample_ids.*' => ['integer', 'distinct', 'exists:samples,id'],
             'buyer_ids' => ['required', 'array', 'min:1', 'max:50'],
             'buyer_ids.*' => ['integer', 'distinct', 'exists:buyers,id'],
-            'dispatch_date' => ['required', 'date', 'before_or_equal:today'],
+            'dispatch_date' => ['required', 'date'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ];
     }
@@ -32,7 +32,6 @@ class StoreDispatchRequest extends FormRequest
         return [
             'sample_ids.required' => 'Choose at least one sample to send.',
             'buyer_ids.required' => 'Choose at least one buyer.',
-            'dispatch_date.before_or_equal' => 'The dispatch date cannot be in the future.',
         ];
     }
 

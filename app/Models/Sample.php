@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\RecordsActivity;
 use App\Models\Concerns\Syncable;
+use App\Support\Quantity;
 use App\Support\ReferenceNumber;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -18,13 +19,20 @@ class Sample extends Model
     protected $fillable = [
         'sample_number', 'mill_id', 'rice_variety_id',
         'collection_date', 'quantity', 'quantity_unit', 'notes',
+        'lot_quantity', 'lot_unit', 'lot_bag_kg',
     ];
+
+    protected $attributes = ['is_active' => true];
 
     protected function casts(): array
     {
         return [
             'collection_date' => 'date',
             'quantity' => 'decimal:2',
+            'lot_quantity' => 'decimal:2',
+            'lot_bag_kg' => 'decimal:2',
+            'is_active' => 'boolean',
+            'deactivated_at' => 'datetime',
         ];
     }
 
@@ -58,6 +66,52 @@ class Sample extends Model
         return rtrim(rtrim(number_format((float) $this->quantity, 2), '0'), '.').' '.$this->quantity_unit;
     }
 
+    /** The quantity the mill is offering, in maund (null when not given). */
+    public function lotMaund(): ?float
+    {
+        return $this->lot_quantity !== null ? Quantity::toMaund($this->lot_quantity, $this->lot_unit, $this->lot_bag_kg) : null;
+    }
+
+    /** "2,000 bags × 40 kg" or "500 maund". */
+    public function lotLabel(): ?string
+    {
+        if ($this->lot_quantity === null) {
+            return null;
+        }
+        $qty = SampleDispatch::number($this->lot_quantity);
+
+        return $this->lot_unit === 'bag'
+            ? "{$qty} bags × ".SampleDispatch::number($this->lot_bag_kg).' kg'
+            : SampleDispatch::formatQuantity($this->lot_quantity, $this->lot_unit);
+    }
+
+    /** A maund figure shown in the sample's own unit, e.g. 1000 maund of 40 kg bags → "1,000 bags". */
+    public function inLotUnit(float $maund): string
+    {
+        $kg = $maund * Quantity::KG_PER_MAUND;
+
+        return match ($this->lot_unit) {
+            'bag' => SampleDispatch::number(round($kg / (float) $this->lot_bag_kg, 2)).' bags',
+            'kg' => SampleDispatch::number(round($kg, 2)).' kg',
+            'ton' => SampleDispatch::number(round($kg / 1000, 3)).' ton',
+            default => SampleDispatch::number(round($maund, 2)).' maund',
+        };
+    }
+
+    public function inactiveLabel(): ?string
+    {
+        if ($this->is_active) {
+            return null;
+        }
+
+        return $this->deactivated_reason === 'sold_out' ? 'Inactive · fully loaded' : 'Inactive';
+    }
+
+    public function scopeActive(Builder $query): void
+    {
+        $query->where('is_active', true);
+    }
+
     public function dispatches(): HasMany
     {
         return $this->hasMany(SampleDispatch::class);
@@ -88,6 +142,8 @@ class Sample extends Model
             ->when($filters['from'] ?? null, fn (Builder $q, $date) => $q->whereDate('collection_date', '>=', $date))
             ->when($filters['to'] ?? null, fn (Builder $q, $date) => $q->whereDate('collection_date', '<=', $date))
             ->tap(fn (Builder $q) => ReferenceNumber::whereBetween($q, 'sample_number', ReferenceNumber::parse($filters['from_no'] ?? null), ReferenceNumber::parse($filters['to_no'] ?? null)))
+            ->when(($filters['active'] ?? null) === 'yes', fn (Builder $q) => $q->where('is_active', true))
+            ->when(($filters['active'] ?? null) === 'no', fn (Builder $q) => $q->where('is_active', false))
             ->when(($filters['sent'] ?? null) === 'no', fn (Builder $q) => $q->doesntHave('dispatches'))
             ->when(($filters['sent'] ?? null) === 'yes', fn (Builder $q) => $q->has('dispatches'));
     }

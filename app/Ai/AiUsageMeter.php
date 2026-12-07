@@ -30,6 +30,29 @@ class AiUsageMeter
         ]);
     }
 
+    /** A voice message turned into text. */
+    public function recordTranscription(array $response, User $user, float $seconds): AiUsageLog
+    {
+        $model = (string) config('ai.transcribe_model');
+        [$in, $out, $perMinute] = array_map('floatval', config("ai.transcribe_prices.{$model}") ?? [3.00, 5.00, 0.006]);
+        $usage = $response['usage'] ?? [];
+        $input = (int) ($usage['input_tokens'] ?? 0);
+        $output = (int) ($usage['output_tokens'] ?? 0);
+
+        $cost = ($usage['type'] ?? null) === 'tokens'
+            ? ($input * $in + $output * $out) / 1_000_000
+            : (float) ($usage['seconds'] ?? $seconds) / 60 * $perMinute;
+
+        return AiUsageLog::create([
+            'user_id' => $user->id,
+            'model' => mb_substr($model, 0, 60),
+            'purpose' => 'voice',
+            'input_tokens' => $input,
+            'output_tokens' => $output,
+            'cost_usd' => round($cost, 6),
+        ]);
+    }
+
     /** Estimated USD cost from the configured per-1M-token prices. */
     public function cost(string $model, int $input, int $cached, int $output): float
     {

@@ -115,6 +115,8 @@ function sampleRecord(uuidValue, f, pending) {
         // Same default as the server (2 kg) unless an older change carried its own amount.
         collection_date: f.collection_date, quantity: f.quantity === '' || f.quantity == null ? 2 : Number(f.quantity),
         quantity_unit: f.quantity === '' || f.quantity == null ? 'kg' : f.quantity_unit, notes: f.notes || null,
+        lot_quantity: f.lot_quantity == null || f.lot_quantity === '' ? null : Number(f.lot_quantity), lot_unit: f.lot_unit || null,
+        lot_bag_kg: f.lot_unit === 'bag' && f.lot_bag_kg ? Number(f.lot_bag_kg) : null, is_active: true,
         has_photo: false, version: 1, created_at: now(), ...pending,
     };
 }

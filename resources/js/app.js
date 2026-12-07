@@ -9,6 +9,7 @@ import { initSampleRows } from './modules/sample-rows';
 import { initResponseForm } from './modules/response';
 import { initOfflineBridge } from './offline/bridge';
 import { initAssistant } from './modules/assistant';
+import { initLotFields } from './modules/lot-fields';
 
 window.bootstrap = bootstrap;
 
@@ -23,4 +24,5 @@ document.addEventListener('DOMContentLoaded', () => {
     initResponseForm();
     initOfflineBridge();
     initAssistant();
+    initLotFields();
 });

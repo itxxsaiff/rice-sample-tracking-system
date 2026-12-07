@@ -40,6 +40,7 @@ class LookupController extends Controller
         $samples = Sample::query()
             ->with(['mill:id,name,city', 'variety:id,name'])
             ->filter(['q' => $request->input('q')])
+            ->active() // inactive samples cannot be dispatched
             ->latest('collection_date')->latest('id')
             ->limit(self::LIMIT)->get();
 

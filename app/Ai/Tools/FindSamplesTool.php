@@ -31,6 +31,7 @@ class FindSamplesTool extends Tool
             'date_from' => self::date('Collected on or after'),
             'date_to' => self::date('Collected on or before'),
             'sent' => self::str('Only samples already sent (yes) or not yet sent (no)', ['yes', 'no']),
+            'active' => self::str('Only active (yes) or inactive (no) samples. Inactive samples cannot be dispatched.', ['yes', 'no']),
             'text' => self::str('Free text: sample number, notes, mill or variety name'),
             'limit' => self::limit(),
             'offset' => self::int('Skip this many rows (next page)'),
@@ -51,6 +52,7 @@ class FindSamplesTool extends Tool
             'from_no' => $args['from_number'] ?? null,
             'to_no' => $args['to_number'] ?? null,
             'sent' => in_array($args['sent'] ?? null, ['yes', 'no'], true) ? $args['sent'] : null,
+            'active' => in_array($args['active'] ?? null, ['yes', 'no'], true) ? $args['active'] : null,
         ], fn ($v) => $v !== null && $v !== '');
 
         $query = Sample::query()->filter($filters)

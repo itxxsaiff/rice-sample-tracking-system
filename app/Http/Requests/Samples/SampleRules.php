@@ -26,6 +26,10 @@ final class SampleRules
             $prefix.'quantity' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
             $prefix.'quantity_unit' => ['nullable', 'required_with:'.$prefix.'quantity', Rule::in(array_keys(config('rice.sample_units')))],
             $prefix.'notes' => ['nullable', 'string', 'max:2000'],
+            // Quantity the mill is offering, e.g. 2000 bags of 40 kg (optional).
+            $prefix.'lot_quantity' => ['nullable', 'numeric', 'gt:0', 'max:9999999999'],
+            $prefix.'lot_unit' => ['nullable', 'required_with:'.$prefix.'lot_quantity', Rule::in(array_keys(config('rice.lot_units')))],
+            $prefix.'lot_bag_kg' => ['nullable', 'required_if:'.$prefix.'lot_unit,bag', 'numeric', 'gt:0', 'max:1000'],
         ];
     }
 }

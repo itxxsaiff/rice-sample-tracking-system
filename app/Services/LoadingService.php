@@ -27,6 +27,8 @@ class LoadingService
 {
     private array $storedPaths = [];
 
+    public function __construct(private readonly SampleStockService $stock) {}
+
     /** @param  array<int, UploadedFile>  $photos */
     public function create(SampleDispatch $dispatch, array $data, array $photos, User $user, bool $markLoaded = false, bool $completeOrder = false, ?string $uuid = null): Loading
     {
@@ -72,6 +74,7 @@ class LoadingService
             if ($markLoaded) {
                 $this->markLoaded($loading, $user);
             }
+            $this->stock->refresh($dispatch->sample_id);
             if ($completeOrder || $this->isFullyLoaded($dispatch)) {
                 $this->completeOrder($dispatch, $user);
             }
@@ -94,6 +97,7 @@ class LoadingService
             if ($changes) {
                 $loading->recordActivity('updated', "Updated truck loading {$loading->loading_number}", ['fields' => $changes]);
             }
+            $this->stock->refresh($loading->dispatch()->value('sample_id'));
 
             return $loading;
         }));
@@ -201,6 +205,7 @@ class LoadingService
                 $dispatch->save();
             }
             $dispatch->recordActivity('updated', "Removed truck loading {$loading->loading_number} ({$loading->truck_number})");
+            $this->stock->refresh($dispatch->sample_id);
 
             DB::afterCommit(fn () => $paths->each(fn ($p) => PhotoStorage::delete($p)));
         });

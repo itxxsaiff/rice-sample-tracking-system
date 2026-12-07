@@ -44,6 +44,9 @@ class DispatchService
             $samples = collect($sampleIds)->unique()->map(fn ($id) => $found->get($id))->filter()->values();
             $buyers = Buyer::findMany($buyerIds)->keyBy('id');
 
+            if ($inactive = $samples->reject(fn (Sample $s) => $s->is_active)->pluck('sample_number')->all()) {
+                throw new WorkflowException('Inactive samples cannot be dispatched: '.implode(', ', $inactive).'. Make them active first.');
+            }
             if ($duplicates = $this->activeDuplicates($sampleIds, $buyerIds)) {
                 throw new WorkflowException('Already sent and still active: '.implode(', ', $duplicates).'.');
             }

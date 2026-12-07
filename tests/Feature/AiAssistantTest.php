@@ -16,6 +16,7 @@ use App\Models\SampleDispatch;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -252,7 +253,7 @@ class AiAssistantTest extends TestCase
 
         $output = $this->toolOutputs()[0];
         $this->assertSame('invalid_or_missing', $output['error']);
-        $this->assertContains('The collection date cannot be in the future.', $output['problems']);
+        $this->assertContains('The selected mill is invalid.', $output['problems']);
         $this->assertSame(0, AiAction::count());
     }
 
@@ -578,5 +579,104 @@ class AiAssistantTest extends TestCase
         $this->assertStringContainsString('Summary: the user asked about messages 1 to 9.', $chat[0]['content']);
         $this->assertSame(['message 10', 'message 11', 'message 12', 'latest question'], collect($chat)->slice(1)->pluck('content')->values()->all());
         $this->assertSame(1, AiUsageLog::where('purpose', 'summary')->count());
+    }
+
+    // ---- continuing after a confirmation, active samples, voice
+
+    public function test_after_confirming_a_new_mill_the_assistant_carries_on_with_the_sample(): void
+    {
+        $variety = RiceVariety::factory()->create(['name' => '1509']);
+        $this->fakeOpenAi(
+            self::calls([['propose_add_directory_entry', ['type' => 'mill', 'name' => 'Mill A', 'city' => 'Lahore']]]),
+            self::text('Mill A is new. Confirm it first, then I will add the sample.'),
+        );
+        $card = $this->send('1509 ka sample add karo Mill A Lahore se, date 1 week baad, 2000 bags/40')->json('messages.1.actions.0');
+
+        $confirm = $this->actingAs($this->user)->postJson(route('assistant.actions.confirm', $card['id']))->assertOk();
+        $mill = Mill::where('name', 'Mill A')->firstOrFail();
+        $this->assertSame(route('assistant.actions.continue', $card['id']), $confirm->json('continue'));
+
+        $date = now()->addWeek()->toDateString();
+        $this->fakeOpenAi(
+            self::calls([['propose_add_samples', ['samples' => [['mill_id' => $mill->id, 'variety_id' => $variety->id, 'collection_date' => $date, 'lot_quantity' => 2000, 'lot_unit' => 'bag', 'lot_bag_kg' => 40]]]]]),
+            self::text('Now confirm the sample.'),
+        );
+        $next = $this->actingAs($this->user)->postJson($confirm->json('continue'))->assertOk();
+
+        $sampleCard = $next->json('message.actions.0');
+        $this->assertSame('Add sample', $sampleCard['title']);
+        $this->assertContains(['Offered', '2,000 bags × 40 kg'], $sampleCard['rows']);
+        $sent = collect(Http::recorded())->last()[0]->data()['input'];
+        $this->assertTrue(collect($sent)->contains(fn ($i) => ($i['role'] ?? null) === 'developer' && str_contains($i['content'], 'pressed Confirm on "Add rice mill"')));
+
+        // Only once per card.
+        $this->actingAs($this->user)->postJson($confirm->json('continue'))->assertOk()->assertJsonPath('message', null);
+
+        $this->actingAs($this->user)->postJson(route('assistant.actions.confirm', $sampleCard['id']))->assertOk();
+        $sample = Sample::firstOrFail();
+        $this->assertSame([$mill->id, $date, 2000.0], [$sample->mill_id, $sample->collection_date->toDateString(), $sample->lotMaund()]);
+
+        // Nothing left after the sample: no extra message.
+        $this->fakeOpenAi(self::text('NOTHING_LEFT'));
+        $this->actingAs($this->user)->postJson(route('assistant.actions.continue', $sampleCard['id']))->assertOk()->assertJsonPath('message', null);
+    }
+
+    public function test_samples_can_be_switched_off_through_the_assistant_and_inactive_ones_are_not_dispatched(): void
+    {
+        $sample = Sample::factory()->create(['collection_date' => now()->subDay()]);
+        $buyer = Buyer::factory()->create();
+        $this->fakeOpenAi(
+            self::calls([['propose_set_sample_active', ['sample_number' => $sample->sample_number, 'active' => false]]]), self::text('Confirm?'),
+            self::calls([['propose_dispatch_samples', ['buyer_id' => $buyer->id, 'sample_numbers' => [$sample->sample_number]]]]), self::text('Cannot.'),
+        );
+
+        $card = $this->send('yeh sample nahi bik raha, band kar do')->json('messages.1.actions.0');
+        $this->actingAs($this->user)->postJson(route('assistant.actions.confirm', $card['id']))->assertOk();
+        $this->assertFalse($sample->fresh()->is_active);
+
+        $this->send('send it to the buyer')->assertJsonCount(0, 'messages.1.actions');
+        $this->assertStringContainsString('Inactive samples cannot be dispatched', implode(' ', $this->toolOutputs()[0]['problems']));
+    }
+
+    public function test_a_voice_message_is_turned_into_text_on_the_server(): void
+    {
+        Http::fake(['api.openai.com/v1/audio/transcriptions' => Http::response([
+            'text' => 'Hi yaar, 1121 ka sample add karna hai Madina mill se',
+            'usage' => ['type' => 'tokens', 'input_tokens' => 400, 'output_tokens' => 20],
+        ])]);
+        $audio = UploadedFile::fake()->createWithContent('voice.webm', "\x1A\x45\xDF\xA3".str_repeat("\0", 200));
+
+        $this->actingAs($this->user)->post(route('assistant.voice'), ['audio' => $audio, 'seconds' => 4.2], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonPath('text', 'Hi yaar, 1121 ka sample add karna hai Madina mill se');
+
+        Http::assertSent(fn (Request $r) => $r->url() === 'https://api.openai.com/v1/audio/transcriptions'
+            && $r->hasHeader('Authorization', 'Bearer sk-test')
+            && collect($r->data())->contains(fn ($part) => ($part['name'] ?? null) === 'model' && $part['contents'] === 'gpt-4o-mini-transcribe'));
+        $log = AiUsageLog::where('purpose', 'voice')->firstOrFail();
+        $this->assertEqualsWithDelta((400 * 3 + 20 * 5) / 1_000_000, $log->cost_usd, 0.0000001);
+    }
+
+    public function test_voice_needs_an_audio_file_and_reports_problems(): void
+    {
+        Http::fake(['api.openai.com/*' => Http::response(['error' => ['message' => 'no credits', 'code' => 'credit_balance_exhausted']], 429)]);
+
+        $this->actingAs($this->user)->post(route('assistant.voice'), ['audio' => UploadedFile::fake()->create('notes.pdf', 10, 'application/pdf')], ['Accept' => 'application/json'])
+            ->assertStatus(422);
+
+        $audio = UploadedFile::fake()->createWithContent('voice.webm', "\x1A\x45\xDF\xA3".str_repeat("\0", 200));
+        $this->actingAs($this->user)->post(route('assistant.voice'), ['audio' => $audio], ['Accept' => 'application/json'])
+            ->assertStatus(402)->assertJsonPath('reason', 'quota');
+
+        $this->actingAs($this->user)->get(route('assistant.index'))->assertSee('data-voice', false);
+        $this->assertStringContainsString('microphone=(self)', $this->get(route('assistant.index'))->headers->get('Permissions-Policy'));
+    }
+
+    public function test_a_transcript_that_only_repeats_the_hint_counts_as_no_speech(): void
+    {
+        Http::fake(['api.openai.com/*' => Http::response(['text' => 'Salam, ek sample add karna hai. Dispatch, buyer, mill, maund, bags, truck, rate.'])]);
+        $audio = UploadedFile::fake()->createWithContent('voice.webm', "\x1A\x45\xDF\xA3".str_repeat("\0", 200));
+
+        $this->actingAs($this->user)->post(route('assistant.voice'), ['audio' => $audio], ['Accept' => 'application/json'])
+            ->assertStatus(422)->assertJsonPath('message', 'No speech was heard. Please try again a little closer to the phone.');
     }
 }

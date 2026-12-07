@@ -22,7 +22,7 @@ class StoreSamplesRequest extends FormRequest
         return [
             'samples' => ['required', 'array', 'min:1', 'max:50'],
             'samples.*' => ['array'],
-            'samples.*.collection_date' => ['required', 'date', 'before_or_equal:today'],
+            'samples.*.collection_date' => ['required', 'date'],
             ...SampleRules::fields('samples.*.'),
         ];
     }
@@ -33,7 +33,7 @@ class StoreSamplesRequest extends FormRequest
             'samples.required' => 'Add at least one sample.',
             'samples.*.mill_id.required' => 'Choose the mill this sample came from.',
             'samples.*.rice_variety_id.required' => 'Choose the rice variety.',
-            'samples.*.collection_date.before_or_equal' => 'The collection date cannot be in the future.',
+            'samples.*.lot_bag_kg.required_if' => 'Choose the bag size.',
         ];
     }
 
@@ -43,6 +43,7 @@ class StoreSamplesRequest extends FormRequest
             'samples.*.mill_id' => 'mill', 'samples.*.rice_variety_id' => 'variety',
             'samples.*.quantity' => 'quantity', 'samples.*.quantity_unit' => 'unit',
             'samples.*.collection_date' => 'collection date', 'samples.*.notes' => 'notes',
+            'samples.*.lot_quantity' => 'available quantity', 'samples.*.lot_unit' => 'unit', 'samples.*.lot_bag_kg' => 'bag size',
         ];
     }
 

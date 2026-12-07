@@ -8,6 +8,7 @@ use App\Models\Mill;
 use App\Models\RiceVariety;
 use App\Models\Sample;
 use App\Services\SampleService;
+use App\Services\SampleStockService;
 use App\Support\PdfReport;
 use App\Support\PhotoStorage;
 use App\Support\ReferenceNumber;
@@ -19,13 +20,16 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SampleController extends Controller
 {
-    public function __construct(private readonly SampleService $samples) {}
+    public function __construct(
+        private readonly SampleService $samples,
+        private readonly SampleStockService $stock,
+    ) {}
 
     public function index(Request $request): View
     {
         $this->authorize('viewAny', Sample::class);
 
-        $filters = $request->only(['q', 'mill_id', 'variety_id', 'city', 'from_no', 'to_no', 'sent']);
+        $filters = $request->only(['q', 'mill_id', 'variety_id', 'city', 'from_no', 'to_no', 'sent', 'active']);
 
         $samples = Sample::query()
             ->with(['mill:id,name,city', 'variety:id,name'])
@@ -48,7 +52,7 @@ class SampleController extends Controller
     {
         $this->authorize('viewAny', Sample::class);
 
-        $filters = array_filter($request->only(['q', 'mill_id', 'variety_id', 'city', 'from_no', 'to_no', 'sent']), fn ($v) => is_string($v) && $v !== '');
+        $filters = array_filter($request->only(['q', 'mill_id', 'variety_id', 'city', 'from_no', 'to_no', 'sent', 'active']), fn ($v) => is_string($v) && $v !== '');
         $query = Sample::query()->filter($filters);
         $total = $query->count();
         $samples = $query
@@ -116,7 +120,20 @@ class SampleController extends Controller
 
         $sample->load(['mill', 'variety', 'creator', 'activities.user', 'dispatches' => fn ($q) => $q->with('buyer:id,name,city')->latest('dispatch_date')->latest('id')]);
 
-        return view('samples.show', compact('sample'));
+        return view('samples.show', ['sample' => $sample, 'stock' => $this->stock->figures($sample)]);
+    }
+
+    /** Switch a sample on or off by hand (inactive samples cannot be dispatched). */
+    public function setActive(Request $request, Sample $sample): RedirectResponse
+    {
+        $this->authorize('update', $sample);
+        $active = $request->boolean('active');
+
+        $this->stock->setActive($sample, $active, $request->user());
+
+        return back()->with('success', $active
+            ? "Sample {$sample->sample_number} is active again and can be dispatched."
+            : "Sample {$sample->sample_number} is now inactive. It stays in the register but cannot be dispatched.");
     }
 
     public function edit(Sample $sample): View

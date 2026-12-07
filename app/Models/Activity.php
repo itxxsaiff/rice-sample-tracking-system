@@ -67,6 +67,8 @@ class Activity extends Model
             'confirmed' => ['check-circle', 'green'],
             'rejected' => ['x-circle', 'red'],
             'reopened' => ['arrow-counterclockwise', 'gold'],
+            'activated' => ['play-circle', 'green'],
+            'deactivated' => ['pause-circle', 'slate'],
             'loading_recorded' => ['truck', 'teal'],
             'loading_completed', 'order_completed' => ['check2-all', 'teal'],
             'photos_added' => ['camera', 'purple'],

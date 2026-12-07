@@ -17,6 +17,7 @@
             'confirm' => route('assistant.actions.confirm', '__ID__'),
             'cancel' => route('assistant.actions.cancel', '__ID__'),
             'page' => route('assistant.index'),
+            'voice' => $voice ? route('assistant.voice') : null,
         ];
     @endphp
     <div class="assistant" data-assistant data-endpoints="{{ json_encode($endpoints) }}"
@@ -66,7 +67,12 @@
                 @endunless
                 <div class="assistant-welcome" data-welcome>
                     <h2>How can I help?</h2>
-                    <p>Ask about samples, dispatches, buyers, mills and trucks, or ask me to add records. English, Urdu or Roman Urdu.</p>
+                    <p>
+                        Ask about samples, dispatches, buyers, mills and trucks, or ask me to add records. English, Urdu or Roman Urdu.
+                        @if ($voice)
+                            Type, or tap <i class="bi bi-mic"></i> and speak.
+                        @endif
+                    </p>
                     <div class="assistant-suggestions">
                         @foreach ($suggestions as [$label, $prompt])
                             <button type="button" class="assistant-suggestion" data-suggestion="{{ $prompt }}"><strong>{{ $label }}</strong><span>{{ $prompt }}</span></button>
@@ -78,7 +84,17 @@
 
             <form class="assistant-composer" data-composer autocomplete="off">
                 <textarea class="form-control" name="message" rows="1" maxlength="{{ config('ai.max_message_chars', 4000) }}" placeholder="Message the assistant…" aria-label="Message" data-input @disabled(! $configured)></textarea>
+                @if ($voice)
+                    <button type="button" class="btn btn-light btn-icon" aria-label="Voice message" title="Voice message (English / Urdu)" data-voice hidden @disabled(! $configured)><i class="bi bi-mic"></i></button>
+                @endif
                 <button type="submit" class="btn btn-primary btn-icon" aria-label="Send" data-send @disabled(! $configured)><i class="bi bi-arrow-up"></i></button>
+                <div class="assistant-recording" data-recording hidden>
+                    <span class="assistant-rec-dot"></span>
+                    <span class="assistant-rec-time" data-rec-time>0:00</span>
+                    <span class="assistant-rec-label text-muted small flex-grow-1" data-rec-label>Listening… speak in English or Urdu</span>
+                    <button type="button" class="btn btn-light btn-icon" aria-label="Cancel recording" data-rec-cancel><i class="bi bi-x-lg"></i></button>
+                    <button type="button" class="btn btn-primary btn-icon" aria-label="Stop and send" data-rec-stop><i class="bi bi-arrow-up"></i></button>
+                </div>
             </form>
         </section>
     </div>

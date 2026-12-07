@@ -50,7 +50,7 @@ class StoreDispatchesRequest extends FormRequest
             'dispatches.*.sample_ids.*' => ['integer', 'exists:samples,id'],
             'dispatches.*.buyer_ids' => ['required', 'array', 'min:1', 'max:50'],
             'dispatches.*.buyer_ids.*' => ['integer', 'exists:buyers,id'],
-            'dispatches.*.dispatch_date' => ['required', 'date', 'before_or_equal:today'],
+            'dispatches.*.dispatch_date' => ['required', 'date'],
             'dispatches.*.notes' => ['nullable', 'string', 'max:2000'],
         ];
     }
@@ -61,7 +61,6 @@ class StoreDispatchesRequest extends FormRequest
             'dispatches.required' => 'Add at least one dispatch.',
             'dispatches.*.sample_ids.required' => 'Choose at least one sample to send.',
             'dispatches.*.buyer_ids.required' => 'Choose the buyer for this dispatch.',
-            'dispatches.*.dispatch_date.before_or_equal' => 'The dispatch date cannot be in the future.',
         ];
     }
 
@@ -99,6 +98,11 @@ class StoreDispatchesRequest extends FormRequest
                     if ($repeated) {
                         $numbers = Sample::whereIn('id', $repeated)->pluck('sample_number')->join(', ');
                         $validator->errors()->add("dispatches.$key.buyer_ids", "This sends {$numbers} to a buyer that an earlier dispatch on this form already sends it to.");
+                    }
+
+                    $inactive = Sample::whereIn('id', $group['sample_ids'])->where('is_active', false)->pluck('sample_number');
+                    if ($inactive->isNotEmpty()) {
+                        $validator->errors()->add("dispatches.$key.sample_ids", 'Inactive samples cannot be dispatched: '.$inactive->join(', ').'. Make them active first, or remove them.');
                     }
 
                     $tooEarly = Sample::whereIn('id', $group['sample_ids'])->whereDate('collection_date', '>', $group['dispatch_date'])->pluck('sample_number');

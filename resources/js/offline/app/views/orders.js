@@ -79,7 +79,8 @@ export function dispatchList(ctx, params, query) {
 export function dispatchNew(ctx, params, query) {
     const preSamples = new Set([query.get('sample'), ...(query.get('samples') || '').split(',')].filter(Boolean));
     const preBuyers = new Set([query.get('buyer')].filter(Boolean));
-    const samples = [...ctx.samples].sort(newestFirst('collection_date'));
+    // Inactive samples (fully loaded or switched off) cannot be dispatched.
+    const samples = ctx.samples.filter((s) => s.is_active !== false).sort(newestFirst('collection_date'));
     let nextKey = 0;
 
     const sampleItem = (s, k, checked) => {
@@ -106,7 +107,7 @@ export function dispatchNew(ctx, params, query) {
                 <div class="invalid-feedback d-block" data-error-for="g${k}_buyers"></div></div></div>
         </div>
         <div class="row mt-3">
-            ${input(`g${k}_dispatch_date`, 'Dispatch date', { type: 'date', value: date, required: true, cls: 'col-md-4 mb-3', attrs: `max="${today()}"` })}
+            ${input(`g${k}_dispatch_date`, 'Dispatch date', { type: 'date', value: date, required: true, cls: 'col-md-4 mb-3', })}
             ${input(`g${k}_notes`, 'Notes', { cls: 'col-md-8 mb-3', placeholder: 'Courier, tracking no., who carried it…' })}
         </div>
         <div class="alert alert-secondary mb-0 d-flex align-items-center gap-2" data-summary><i class="bi bi-info-circle"></i><span>Choose the samples and one buyer</span></div>
@@ -207,7 +208,6 @@ export function dispatchNew(ctx, params, query) {
                     if (!sampleUuids.length) errors[`g${k}_samples`] = 'Choose at least one sample to send.';
                     if (!buyerUuids.length) errors[`g${k}_buyers`] = 'Choose the buyer for this dispatch.';
                     if (!date) errors[`g${k}_dispatch_date`] = 'The dispatch date is required.';
-                    else if (date > today()) errors[`g${k}_dispatch_date`] = 'The dispatch date cannot be in the future.';
                     const early = sampleUuids.map((u) => ctx.sample(u)).filter((s) => s && date && s.collection_date > date);
                     if (early.length) errors[`g${k}_dispatch_date`] = `The dispatch date is before the collection date of ${early.map((s) => s.sample_number || 'a new sample').join(', ')}.`;
 
@@ -348,7 +348,7 @@ export function openRespondDialog(ctx, d) {
                 ${input('confirmed_quantity', 'Quantity (maund)', { type: 'number', required: true, cls: 'col-md-6 mb-3', attrs: 'step="0.01" min="0" inputmode="decimal"', placeholder: 'e.g. 500' })}
                 ${input('rate', 'Rate per maund', { type: 'number', required: true, cls: 'col-md-6 mb-3', attrs: 'step="0.01" min="0" inputmode="decimal"', prefix: 'Rs' })}
                 ${select('packing_type', 'Packing (bag size)', cfg().packing_types || {}, { placeholder: 'Select bag size', required: true, cls: 'col-md-6 mb-3' })}
-                ${input('confirmation_date', 'Confirmation date', { type: 'date', value: today(), required: true, cls: 'col-md-6 mb-3', attrs: `max="${today()}" min="${h(d.dispatch_date)}"` })}
+                ${input('confirmation_date', 'Confirmation date', { type: 'date', value: today(), required: true, cls: 'col-md-6 mb-3', attrs: `min="${h(d.dispatch_date)}"` })}
                 ${textarea('packing_details', 'Packing details / notes', { cls: 'col-12 mb-0', placeholder: 'e.g. 50 kg PP bags, buyer\'s printed bags' })}
             </div></div>
             <div class="mt-3 d-none" data-section="rejected"><div class="alert alert-light border mb-0 small"><i class="bi bi-info-circle me-1"></i> The dispatch will be marked as rejected. It stays in the buyer's history and does not go to loading.</div></div>
@@ -380,7 +380,6 @@ export function openRespondDialog(ctx, d) {
             if (!(Number(v.rate) > 0)) errors.rate = 'Enter the agreed rate.';
             if (!v.packing_type) errors.packing_type = 'Choose the bag size.';
             if (!v.confirmation_date) errors.confirmation_date = 'The confirmation date is required.';
-            else if (v.confirmation_date > today()) errors.confirmation_date = 'The confirmation date cannot be in the future.';
             else if (v.confirmation_date < d.dispatch_date) errors.confirmation_date = 'The confirmation date cannot be before the dispatch date.';
             fields = { status: 'confirmed', confirmed_quantity: Number(v.confirmed_quantity), confirmed_quantity_unit: 'maund', rate: Number(v.rate), rate_unit: 'per_maund', packing_type: v.packing_type, packing_details: v.packing_details || null, confirmation_date: v.confirmation_date };
         } else if (v.status === 'rejected') {
@@ -476,7 +475,7 @@ export function loadingNew(ctx, { id }) {
             <div class="form-section">${sampleSummary(ctx, d)}<div class="small mt-2">Confirmed: <strong>${h(qty(d.confirmed_quantity, d.confirmed_quantity_unit))}</strong> · ${h(d.packing_type || '')}</div></div>
             <div class="form-section"><div class="form-section-title"><i class="bi bi-truck"></i> Truck</div><div class="row">
                 ${input('truck_number', 'Truck number', { required: true, cls: 'col-6 mb-3', placeholder: 'e.g. TLE-1234', attrs: 'autocapitalize="characters" autocomplete="off"' })}
-                ${input('loading_date', 'Loading date', { type: 'date', value: today(), required: true, cls: 'col-6 mb-3', attrs: `max="${today()}"` })}
+                ${input('loading_date', 'Loading date', { type: 'date', value: today(), required: true, cls: 'col-6 mb-3', })}
                 ${input('driver_name', 'Driver name', { cls: 'col-6 mb-3', attrs: 'autocapitalize="words"' })}
                 ${input('driver_phone', 'Driver phone', { type: 'tel', cls: 'col-6 mb-3', attrs: 'inputmode="tel"' })}
             </div></div>
@@ -503,7 +502,6 @@ export function loadingNew(ctx, { id }) {
                 if (!truck) errors.truck_number = 'The truck number is required.';
                 else if (!/^[A-Z0-9][A-Z0-9 \-/]*$/.test(truck)) errors.truck_number = 'Use letters, numbers, spaces and dashes only (e.g. TLE-1234).';
                 if (!v.loading_date) errors.loading_date = 'The loading date is required.';
-                else if (v.loading_date > today()) errors.loading_date = 'The loading date cannot be in the future.';
                 else if (d.confirmation_date && v.loading_date < d.confirmation_date) errors.loading_date = 'The loading date cannot be before the order was confirmed.';
                 if (!(Number(v.quantity) > 0)) errors.quantity = 'Enter the loaded quantity.';
                 if (showErrors(form, errors)) return;

@@ -49,6 +49,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     Route::get('samples/pdf', [SampleController::class, 'pdf'])->name('samples.pdf');
     Route::get('samples/{sample}/photo', [SampleController::class, 'photo'])->name('samples.photo');
+    Route::patch('samples/{sample}/active', [SampleController::class, 'setActive'])->name('samples.active');
     Route::resource('samples', SampleController::class);
     Route::redirect('bundles/{any?}', '/samples')->where('any', '.*'); // bundles were removed; old links land on Samples
 
@@ -88,8 +89,10 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('conversations', [AssistantController::class, 'conversations'])->name('conversations');
         Route::get('conversations/{conversation}', [AssistantController::class, 'show'])->name('conversations.show');
         Route::delete('conversations/{conversation}', [AssistantController::class, 'destroy'])->name('conversations.destroy');
+        Route::post('voice', [AssistantController::class, 'transcribe'])->middleware('throttle:ai-assistant')->name('voice');
         Route::post('messages', [AssistantController::class, 'send'])->middleware('throttle:ai-assistant')->name('messages.store');
         Route::post('actions/{action}/confirm', [AssistantController::class, 'confirm'])->middleware('throttle:30,1')->name('actions.confirm');
+        Route::post('actions/{action}/continue', [AssistantController::class, 'continueAfter'])->middleware('throttle:ai-assistant')->name('actions.continue');
         Route::post('actions/{action}/cancel', [AssistantController::class, 'cancel'])->middleware('throttle:30,1')->name('actions.cancel');
     });
 

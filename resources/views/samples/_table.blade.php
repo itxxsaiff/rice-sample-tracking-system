@@ -18,6 +18,7 @@
                         @endif
                         <div class="min-w-0">
                             <a href="{{ route('samples.show', $sample) }}" class="cell-title mono">{{ $sample->sample_number }}</a>
+                            @unless ($sample->is_active)<span class="badge rounded-pill text-bg-light border text-muted ms-1" title="Cannot be dispatched">{{ $sample->inactiveLabel() }}</span>@endunless
                             @unless ($hideMill)<div class="cell-sub d-md-none text-truncate">{{ $sample->mill->name }} · {{ $sample->mill->city }}</div>@endunless
                         </div>
                     </div>
@@ -27,7 +28,7 @@
                 @endunless
                 <td data-label="Variety"><span class="badge text-bg-light border fw-semibold">{{ $sample->variety->name }}</span></td>
                 <td data-label="Collected"><span>{{ $sample->collection_date->format('d M Y') }}</span></td>
-                <td data-label="Quantity"><span>{{ $sample->quantityLabel() ?? '—' }}</span></td>
+                <td data-label="Quantity"><span>{{ $sample->lotLabel() ?? $sample->quantityLabel() ?? '—' }}</span></td>
                 @isset($sample->dispatches_count)
                     <td data-label="Sent to"><span>@if ($sample->dispatches_count)<span class="badge rounded-pill text-bg-light border">{{ $sample->dispatches_count }} buyer{{ $sample->dispatches_count > 1 ? 's' : '' }}</span>@else<span class="text-muted small">Not sent</span>@endif</span></td>
                 @endisset
