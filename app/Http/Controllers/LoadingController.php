@@ -57,7 +57,8 @@ class LoadingController extends Controller
         $dispatch->load(['buyer', 'sample.mill', 'sample.variety', 'loadings']);
 
         $loading = new Loading([
-            'loading_date' => now(),
+            // Today, or the confirmation date when the order is confirmed for a later day.
+            'loading_date' => $dispatch->confirmation_date?->isFuture() ? $dispatch->confirmation_date : now(),
             'quantity' => $dispatch->remainingQuantity(),
             'quantity_unit' => $dispatch->confirmed_quantity_unit,
             'packing_type' => $dispatch->packing_type,

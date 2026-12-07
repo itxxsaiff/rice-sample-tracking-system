@@ -146,4 +146,34 @@ class SampleStockTest extends TestCase
         $this->assertSame(500, (int) $record['lot_quantity']);
         $this->assertSame('maund', $record['lot_unit']);
     }
+
+    public function test_a_dispatch_dated_tomorrow_can_be_confirmed_or_rejected_from_the_popup(): void
+    {
+        [$a, $b] = SampleDispatch::factory()->count(2)->create(['dispatch_date' => now()->addDay()]);
+        $popup = fn (SampleDispatch $d, array $answer) => $this->actingAs($this->user)
+            ->from(route('dispatches.show', $d))
+            ->put(route('dispatches.respond.update', $d), $answer + [
+                'respond_dispatch_id' => $d->id,
+                'rejection_date' => now()->toDateString(), // the hidden field the popup always sends
+            ]);
+
+        $popup($a, ['status' => 'confirmed', 'confirmed_quantity' => 5, 'rate' => 15000, 'packing_type' => '20 kg', 'confirmation_date' => now()->addDay()->toDateString()])
+            ->assertSessionHasNoErrors();
+        $this->assertTrue($a->fresh()->isConfirmed());
+
+        $popup($b, ['status' => 'rejected'])->assertSessionHasNoErrors();
+        $this->assertSame(now()->addDay()->toDateString(), $b->fresh()->rejection_date->toDateString());
+    }
+
+    public function test_a_form_error_toast_says_what_is_wrong_and_the_table_shows_active_or_inactive(): void
+    {
+        $dispatch = SampleDispatch::factory()->create(['dispatch_date' => now()]);
+        $this->actingAs($this->user)->from(route('dispatches.show', $dispatch))
+            ->put(route('dispatches.respond.update', $dispatch), ['status' => 'confirmed', 'confirmed_quantity' => 5, 'rate' => 100, 'packing_type' => '20 kg', 'confirmation_date' => now()->subDays(3)->toDateString()]);
+        $this->get(route('dispatches.show', $dispatch))->assertSee('The confirmation date cannot be before the dispatch date.')->assertDontSee('Please check the highlighted field.');
+
+        Sample::factory()->create(['collection_date' => now()]);
+        Sample::factory()->create(['collection_date' => now(), 'is_active' => false, 'deactivated_reason' => 'manual']);
+        $this->get(route('samples.index'))->assertSee('<th>Status</th>', false)->assertSee('>Active</span>', false)->assertSee('>Inactive</span>', false);
+    }
 }

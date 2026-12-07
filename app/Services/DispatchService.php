@@ -130,7 +130,7 @@ class DispatchService
             } else {
                 $dispatch->forceFill([
                     'rejection_reason' => null,
-                    'rejection_date' => $data['rejection_date'] ?? now()->toDateString(),
+                    'rejection_date' => $data['rejection_date'] ?? max(now()->toDateString(), $dispatch->dispatch_date->toDateString()),
                     'confirmed_quantity' => null,
                     'confirmed_quantity_unit' => null,
                     'rate' => null,

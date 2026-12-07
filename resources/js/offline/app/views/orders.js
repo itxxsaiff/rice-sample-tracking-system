@@ -348,7 +348,7 @@ export function openRespondDialog(ctx, d) {
                 ${input('confirmed_quantity', 'Quantity (maund)', { type: 'number', required: true, cls: 'col-md-6 mb-3', attrs: 'step="0.01" min="0" inputmode="decimal"', placeholder: 'e.g. 500' })}
                 ${input('rate', 'Rate per maund', { type: 'number', required: true, cls: 'col-md-6 mb-3', attrs: 'step="0.01" min="0" inputmode="decimal"', prefix: 'Rs' })}
                 ${select('packing_type', 'Packing (bag size)', cfg().packing_types || {}, { placeholder: 'Select bag size', required: true, cls: 'col-md-6 mb-3' })}
-                ${input('confirmation_date', 'Confirmation date', { type: 'date', value: today(), required: true, cls: 'col-md-6 mb-3', attrs: `min="${h(d.dispatch_date)}"` })}
+                ${input('confirmation_date', 'Confirmation date', { type: 'date', value: today() < d.dispatch_date ? d.dispatch_date : today(), required: true, cls: 'col-md-6 mb-3', attrs: `min="${h(d.dispatch_date)}"` })}
                 ${textarea('packing_details', 'Packing details / notes', { cls: 'col-12 mb-0', placeholder: 'e.g. 50 kg PP bags, buyer\'s printed bags' })}
             </div></div>
             <div class="mt-3 d-none" data-section="rejected"><div class="alert alert-light border mb-0 small"><i class="bi bi-info-circle me-1"></i> The dispatch will be marked as rejected. It stays in the buyer's history and does not go to loading.</div></div>
@@ -475,7 +475,7 @@ export function loadingNew(ctx, { id }) {
             <div class="form-section">${sampleSummary(ctx, d)}<div class="small mt-2">Confirmed: <strong>${h(qty(d.confirmed_quantity, d.confirmed_quantity_unit))}</strong> · ${h(d.packing_type || '')}</div></div>
             <div class="form-section"><div class="form-section-title"><i class="bi bi-truck"></i> Truck</div><div class="row">
                 ${input('truck_number', 'Truck number', { required: true, cls: 'col-6 mb-3', placeholder: 'e.g. TLE-1234', attrs: 'autocapitalize="characters" autocomplete="off"' })}
-                ${input('loading_date', 'Loading date', { type: 'date', value: today(), required: true, cls: 'col-6 mb-3', })}
+                ${input('loading_date', 'Loading date', { type: 'date', value: d.confirmation_date && today() < d.confirmation_date ? d.confirmation_date : today(), required: true, cls: 'col-6 mb-3', })}
                 ${input('driver_name', 'Driver name', { cls: 'col-6 mb-3', attrs: 'autocapitalize="words"' })}
                 ${input('driver_phone', 'Driver phone', { type: 'tel', cls: 'col-6 mb-3', attrs: 'inputmode="tel"' })}
             </div></div>

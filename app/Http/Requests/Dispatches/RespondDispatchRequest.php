@@ -12,6 +12,22 @@ class RespondDispatchRequest extends FormRequest
         return $this->user()->can('respond', $this->route('dispatch'));
     }
 
+    /**
+     * The popup sends no visible rejection date: it means "today", or the dispatch
+     * date when the dispatch is dated in the future.
+     */
+    protected function prepareForValidation(): void
+    {
+        $sent = $this->route('dispatch')->dispatch_date->format('Y-m-d');
+        if ($this->input('status') === 'rejected') {
+            $date = (string) $this->input('rejection_date', '');
+            // Only the automatic "today" of the popup is moved; a date someone chose is checked as given.
+            if ($date === '' || ($date === now()->toDateString() && $date < $sent)) {
+                $this->merge(['rejection_date' => max(now()->toDateString(), $sent)]);
+            }
+        }
+    }
+
     public function rules(): array
     {
         $dispatchDate = $this->route('dispatch')->dispatch_date->format('Y-m-d');
@@ -30,7 +46,7 @@ class RespondDispatchRequest extends FormRequest
             'confirmation_date' => [Rule::requiredIf($confirmed), 'nullable', 'date', 'after_or_equal:'.$dispatchDate],
 
             // No reason is asked for a rejection; the date defaults to today (offline: the day it was recorded).
-            'rejection_date' => ['nullable', 'date', 'after_or_equal:'.$dispatchDate],
+            'rejection_date' => ['exclude_unless:status,rejected', 'nullable', 'date', 'after_or_equal:'.$dispatchDate],
         ];
     }
 

@@ -50,7 +50,9 @@ export function initResponseForm() {
         q('[data-respond-mill]').textContent = d.mill;
         q('[data-respond-question]').textContent = `What did ${d.buyer} decide?`;
         q('[name="confirmation_date"]').min = d.sent;
-        q('[name="rejection_date"]').value = today();
+        // Today, or the dispatch date when the dispatch is dated in the future.
+        const notBeforeSent = () => (today() < d.sent ? d.sent : today());
+        q('[name="rejection_date"]').value = notBeforeSent();
         q('[data-response-choice="rejected"]').classList.toggle('d-none', !!d.locked);
         q('[data-respond-locked]').classList.toggle('d-none', !d.locked);
 
@@ -59,7 +61,7 @@ export function initResponseForm() {
             form.querySelectorAll('input[name="status"]').forEach((r) => { r.checked = r.value === d.status; });
             FIELDS.forEach((name) => {
                 const input = q(`[name="${name}"]`);
-                const value = d.values?.[name] ?? (name === 'confirmation_date' ? today() : '');
+                const value = d.values?.[name] ?? (name === 'confirmation_date' ? notBeforeSent() : '');
                 // Older orders may have a packing that is no longer in the list: ask again.
                 input.value = input.tagName === 'SELECT' && ![...input.options].some((o) => o.value === String(value)) ? '' : value;
             });

@@ -59,10 +59,10 @@ class RecordResponseTool extends WriteTool
             'rate' => $args['rate'] ?? null,
             'packing_type' => self::packing($args['packing_type'] ?? null),
             'packing_details' => filled($args['packing_details'] ?? null) ? trim($args['packing_details']) : null,
-            'confirmation_date' => self::dateArg($args, 'confirmation_date') ?? now()->toDateString(),
+            'confirmation_date' => self::dateArg($args, 'confirmation_date') ?? max(now()->toDateString(), $dispatch->dispatch_date->toDateString()),
         ], fn ($v) => $v !== null) : [
             'status' => 'rejected',
-            'rejection_date' => self::dateArg($args, 'rejection_date') ?? now()->toDateString(),
+            'rejection_date' => self::dateArg($args, 'rejection_date') ?? max(now()->toDateString(), $dispatch->dispatch_date->toDateString()),
         ];
 
         $validated = FormRequestRunner::run(RespondDispatchRequest::class, $data, $user, ['dispatch' => $dispatch])->validated();

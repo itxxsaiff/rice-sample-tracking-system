@@ -58,7 +58,7 @@ class RecordLoadingTool extends WriteTool
         $data = array_filter([
             'truck_number' => $args['truck_number'] ?? null,
             'quantity' => $args['quantity'] ?? null,
-            'loading_date' => self::dateArg($args, 'loading_date') ?? now()->toDateString(),
+            'loading_date' => self::dateArg($args, 'loading_date') ?? max(now()->toDateString(), (string) $dispatch->confirmation_date?->toDateString()),
             'packing_type' => self::packing($args['packing_type'] ?? null) ?? $dispatch->packing_type,
             'bag_count' => $args['bag_count'] ?? null,
             'driver_name' => $args['driver_name'] ?? null,
