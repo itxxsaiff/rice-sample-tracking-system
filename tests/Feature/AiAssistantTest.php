@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Ai\SystemPrompt;
 use App\Models\AiAction;
 use App\Models\AiAuditLog;
 use App\Models\AiConversation;
@@ -678,5 +679,31 @@ class AiAssistantTest extends TestCase
 
         $this->actingAs($this->user)->post(route('assistant.voice'), ['audio' => $audio], ['Accept' => 'application/json'])
             ->assertStatus(422)->assertJsonPath('message', 'No speech was heard. Please try again a little closer to the phone.');
+    }
+
+    public function test_urdu_speech_written_in_hindi_script_is_turned_into_roman_urdu(): void
+    {
+        Http::fake([
+            'api.openai.com/v1/audio/transcriptions' => Http::response(['text' => 'हैलो, क्या आप एक सैंपल ऐड कर सकते हैं']),
+            'api.openai.com/v1/responses' => Http::response(self::text('Hello, kya aap ek sample add kar sakte hain')),
+        ]);
+        $audio = UploadedFile::fake()->createWithContent('voice.webm', "\x1A\x45\xDF\xA3".str_repeat("\0", 200));
+
+        $this->actingAs($this->user)->post(route('assistant.voice'), ['audio' => $audio], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonPath('text', 'Hello, kya aap ek sample add kar sakte hain');
+
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/responses') && str_contains($r['instructions'], 'Roman Urdu'));
+        $this->assertSame(2, AiUsageLog::where('purpose', 'voice')->count());
+        $this->assertStringContainsString('NEVER write Hindi', SystemPrompt::for($this->user));
+    }
+
+    public function test_speech_already_in_english_letters_is_not_rewritten(): void
+    {
+        Http::fake(['api.openai.com/v1/audio/transcriptions' => Http::response(['text' => 'Sample add kar do, 1121, Madina mill'])]);
+        $audio = UploadedFile::fake()->createWithContent('voice.webm', "\x1A\x45\xDF\xA3".str_repeat("\0", 200));
+
+        $this->actingAs($this->user)->post(route('assistant.voice'), ['audio' => $audio], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonPath('text', 'Sample add kar do, 1121, Madina mill');
+        Http::assertSentCount(1);
     }
 }

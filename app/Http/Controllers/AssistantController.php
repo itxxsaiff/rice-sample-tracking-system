@@ -7,6 +7,7 @@ use App\Ai\AiException;
 use App\Ai\AiUsageMeter;
 use App\Ai\AssistantService;
 use App\Ai\OpenAiClient;
+use App\Ai\OpenAiResponse;
 use App\Models\AiAction;
 use App\Models\AiConversation;
 use App\Models\RiceVariety;
@@ -96,6 +97,7 @@ class AssistantController extends Controller
 
         $usage->recordTranscription($result, $request->user(), (float) $request->input('seconds', 0));
         $text = trim((string) $result['text']);
+        $text = $this->romanUrdu($text, $client, $usage, $request);
 
         return $text === '' || $this->echoesPrompt($text, $prompt)
             ? response()->json(['message' => 'No speech was heard. Please try again a little closer to the phone.'], 422)
@@ -111,6 +113,35 @@ class AssistantController extends Controller
         $varieties = RiceVariety::where('is_active', true)->orderBy('name')->limit(8)->pluck('name')->join(', ');
 
         return "Salam, ek sample add karna hai, {$varieties}. Dispatch, buyer, mill, maund, bags, truck, rate.";
+    }
+
+    /**
+     * Urdu speech sometimes comes back in Hindi (Devanagari) or other scripts. People
+     * here read Roman Urdu and English, so anything not in English letters is
+     * rewritten in Roman Urdu (same words, nothing translated or added).
+     */
+    private function romanUrdu(string $text, OpenAiClient $client, AiUsageMeter $usage, Request $request): string
+    {
+        if ($text === '' || ! preg_match('/[^\p{Latin}\p{Common}\p{Inherited}]/u', $text)) {
+            return $text;
+        }
+
+        try {
+            $response = $client->create([
+                'instructions' => 'Rewrite this transcribed speech from a Pakistani rice-trading office in Roman Urdu (Urdu written with English letters, '
+                    .'as Pakistanis type in WhatsApp). Keep English words in English, numbers as digits, names as they are. '
+                    .'It may contain Hindi/Devanagari, Urdu or other scripts: write all of it in English letters. Do not translate, '
+                    .'answer or add anything. Output only the rewritten text.',
+                'input' => [['role' => 'user', 'content' => $text]],
+                'max_output_tokens' => 1500,
+            ]);
+            $usage->record($response, $request->user(), null, 'voice');
+            $roman = OpenAiResponse::text($response);
+        } catch (AiException) {
+            return $text; // still usable: the assistant itself answers in Roman Urdu
+        }
+
+        return $roman !== '' ? $roman : $text;
     }
 
     /** The model sometimes returns its hint instead of the speech (silence, noise). */
