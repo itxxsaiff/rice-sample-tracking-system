@@ -58,6 +58,10 @@
                 <button type="button" class="btn btn-light btn-icon d-lg-none" data-new-chat aria-label="New chat"><i class="bi bi-plus-lg"></i></button>
             </header>
 
+            <div class="assistant-offline" data-offline-banner hidden role="status">
+                <i class="bi bi-wifi-off"></i>
+                <div><strong>No internet connection.</strong> The assistant will answer again as soon as you are back online. Adding samples, dispatches and loadings still works offline from the menu.</div>
+            </div>
             <div class="assistant-scroll" data-scroll>
                 @unless ($configured)
                     <div class="alert alert-warning m-3 d-flex gap-2" role="alert">

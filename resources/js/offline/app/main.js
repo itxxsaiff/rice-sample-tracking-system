@@ -8,7 +8,7 @@ import { initNavSections, toast } from '../../modules/ui';
 import { h } from './util';
 import { directoryForm, directoryList, directoryShow } from './views/directory';
 import { home } from './views/home';
-import { onlineOnly, recordsList, varietiesList } from './views/more';
+import { assistantOffline, onlineOnly, recordsList, varietiesList } from './views/more';
 import { dispatchList, dispatchNew, dispatchShow, initRespondButtons, loadingIndex, loadingNew, loadingShow, respondRoute } from './views/orders';
 import { sampleNew, sampleShow, samplesList } from './views/samples';
 
@@ -20,6 +20,7 @@ import { sampleNew, sampleShow, samplesList } from './views/samples';
 
 const ROUTES = [
     ['/', home],
+    ['/assistant', assistantOffline],
     ['/samples', samplesList], ['/samples/new', sampleNew], ['/samples/:id', sampleShow],
     ['/mills', directoryList('mill')], ['/mills/new', directoryForm('mill')], ['/mills/:id/edit', directoryForm('mill')], ['/mills/:id', directoryShow('mill')],
     ['/buyers', directoryList('buyer')], ['/buyers/new', directoryForm('buyer')], ['/buyers/:id/edit', directoryForm('buyer')], ['/buyers/:id', directoryShow('buyer')],
@@ -88,7 +89,8 @@ async function initialRoute(user) {
 
 function buildNav(active, query = new URLSearchParams()) {
     const admin = readActiveUser()?.role === 'admin';
-    const html = (navId) => `<a href="#/" class="sidebar-link ${active === '/' ? 'active' : ''}"><i class="bi bi-grid-1x2"></i><span>Dashboard</span></a>${NAV.map(([key, heading, links]) => {
+    const html = (navId) => `<a href="#/" class="sidebar-link ${active === '/' ? 'active' : ''}"><i class="bi bi-grid-1x2"></i><span>Dashboard</span></a>
+        <a href="#/assistant" class="sidebar-link ${active === '/assistant' ? 'active' : ''}"><i class="bi bi-stars"></i><span>AI Assistant</span></a>${NAV.map(([key, heading, links]) => {
         const visible = links.filter(([, , , , adminOnly]) => !adminOnly || admin);
         if (!visible.length) return '';
         const open = visible.some(([, , , isActive]) => isActive(active, query));

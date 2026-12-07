@@ -103,3 +103,31 @@ export function onlineOnly(title, icon, text) {
         html: `${pageHeader(title)}<div class="card">${empty(icon, 'Available when you are online', text, '<a href="/" class="btn btn-primary"><i class="bi bi-arrow-clockwise me-1"></i> Try again</a>')}</div>`,
     });
 }
+
+/** AI Assistant without internet: say so plainly and offer what still works offline. */
+export function assistantOffline() {
+    const actions = [
+        ['#/samples/new', 'Add sample', 'basket', 'navy'],
+        ['#/dispatches/new', 'Dispatch samples', 'send', 'blue'],
+        ['#/loading', 'Record loading', 'truck', 'teal'],
+        ['#/samples', 'Sample Register', 'journal-text', 'slate'],
+    ];
+    return {
+        title: 'AI Assistant',
+        html: `${pageHeader('AI Assistant')}
+            <div class="card assistant-offline-card"><div class="card-body">
+                <div class="assistant-offline-icon"><i class="bi bi-wifi-off"></i></div>
+                <h2 class="h5 fw-semibold mb-2">No internet connection</h2>
+                <p class="text-muted mb-3">The AI Assistant needs the internet to read your records and answer. Everything else keeps working on this phone, and your work is sent to the server by itself when you are back online.</p>
+                <button type="button" class="btn btn-primary mb-4" data-retry-assistant><i class="bi bi-arrow-clockwise me-1"></i> Try again</button>
+                <div class="small-caps mb-2">Meanwhile you can</div>
+                <div class="row g-2">${actions.map(([href, label, icon, tone]) => `<div class="col-6 col-md-3"><a href="${href}" class="card quick-action p-2"><span class="stat-icon tone-${tone}"><i class="bi bi-${icon}"></i></span><span class="small">${label}</span></a></div>`).join('')}</div>
+            </div></div>`,
+        mount(root) {
+            const retry = () => { window.location.href = '/assistant'; };
+            root.querySelector('[data-retry-assistant]').addEventListener('click', retry);
+            // Back online: open the real assistant straight away.
+            window.addEventListener('online', () => { if (location.hash.startsWith('#/assistant')) retry(); }, { once: true });
+        },
+    };
+}

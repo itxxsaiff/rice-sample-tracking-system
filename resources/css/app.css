@@ -2246,3 +2246,40 @@ td .mono {
 @media (max-width: 991.98px) {
     .assistant-recording { padding: .6rem; }
 }
+
+/* AI Assistant without internet */
+.assistant-offline {
+    display: flex;
+    gap: .6rem;
+    align-items: flex-start;
+    padding: .65rem 1rem;
+    background: #fffaeb;
+    border-bottom: 1px solid #fedf89;
+    color: #7a4b00;
+    font-size: .85rem;
+}
+
+.assistant-offline[hidden] { display: none; }
+
+.assistant-offline .bi { font-size: 1.05rem; margin-top: .05rem; }
+
+.assistant.is-offline .assistant-suggestion { opacity: .55; }
+
+.assistant-offline-card { max-width: 720px; }
+
+.assistant-offline-card .card-body { padding: 2rem 1.5rem; text-align: center; }
+
+.assistant-offline-card .row { text-align: left; }
+
+.assistant-offline-icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    margin: 0 auto 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--brand-soft);
+    color: var(--brand);
+    font-size: 1.5rem;
+}

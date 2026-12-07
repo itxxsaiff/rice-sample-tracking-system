@@ -7,6 +7,15 @@ import { requestJson, escapeHtml } from './http';
  * are saved only when the user presses Confirm.
  */
 
+/** No connection at all (not an answer from the server). */
+const isNetworkError = (error) => error instanceof TypeError || !navigator.onLine;
+
+const friendly = (error) => {
+    if (!isNetworkError(error)) return error.message;
+    window.dispatchEvent(new Event('rst:assistant-offline'));
+    return 'No internet connection. Try again when you are back online.';
+};
+
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
     const r = (Math.random() * 16) | 0;
     return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
@@ -230,7 +239,7 @@ export function initAssistant() {
                 window.appToast?.('That chat no longer exists.', 'warning');
                 newChat();
             } else {
-                append([{ role: 'assistant', content: error.message, error: true }]);
+                append([{ role: 'assistant', content: friendly(error), error: true }]);
             }
         }
     }
@@ -259,7 +268,7 @@ export function initAssistant() {
             if (!chatList.querySelector('[data-chat-id]')) chatList.innerHTML = '<p class="assistant-chats-empty" data-chats-empty>No chats yet.</p>';
             if (conversation === id) newChat();
         } catch (error) {
-            window.appToast?.(error.message, 'danger');
+            window.appToast?.(friendly(error), 'danger');
         }
     }
 
@@ -288,7 +297,7 @@ export function initAssistant() {
             const retry = document.createElement('button');
             retry.type = 'button';
             retry.className = 'assistant-retry';
-            retry.innerHTML = `<i class="bi bi-arrow-clockwise me-1"></i>Not sent: ${escapeHtml(error.message)} <u>Try again</u>`;
+            retry.innerHTML = `<i class="bi bi-arrow-clockwise me-1"></i>Not sent: ${escapeHtml(friendly(error))} <u>Try again</u>`;
             retry.addEventListener('click', () => send(text, clientId, mine));
             mine.appendChild(retry);
             toBottom();
@@ -322,7 +331,7 @@ export function initAssistant() {
         } catch (error) {
             cardEl.querySelectorAll('button').forEach((b) => { b.disabled = false; });
             if (kind === 'confirm') button.innerHTML = '<i class="bi bi-check2 me-1"></i>Confirm';
-            window.appToast?.(error.message, 'danger');
+            window.appToast?.(friendly(error), 'danger');
         }
     }
 
@@ -365,6 +374,7 @@ export function initAssistant() {
     });
 
     initVoice({ root, api, form, setBusy, isBusy: () => busy, send });
+    initConnection(root);
 
     if (root.dataset.initial) openChat(root.dataset.initial);
     else if (!input.disabled && window.matchMedia('(pointer: fine)').matches) input.focus();
@@ -454,7 +464,7 @@ function initVoice({ root, api, form, setBusy, isBusy, send }) {
         } catch (error) {
             setBusy(false);
             showBar(false);
-            window.appToast?.(error.message, 'danger');
+            window.appToast?.(friendly(error), 'danger');
         } finally {
             bar.querySelectorAll('button').forEach((b) => { b.disabled = false; });
         }
@@ -466,4 +476,22 @@ function initVoice({ root, api, form, setBusy, isBusy, send }) {
         cancelled = true;
         if (recorder?.state === 'recording') recorder.stop(); else showBar(false);
     });
+}
+
+/** Banner and disabled typing while there is no internet; back to normal when it returns. */
+function initConnection(root) {
+    const banner = root.querySelector('[data-offline-banner]');
+    const controls = root.querySelectorAll('[data-input], [data-send], [data-voice], [data-suggestion]');
+    if (!banner) return;
+    const configured = !root.querySelector('[data-input]')?.disabled;
+
+    const set = (offline) => {
+        banner.hidden = !offline;
+        root.classList.toggle('is-offline', offline);
+        if (configured) controls.forEach((el) => { el.disabled = offline; });
+    };
+    window.addEventListener('offline', () => set(true));
+    window.addEventListener('online', () => set(false));
+    window.addEventListener('rst:assistant-offline', () => set(true));
+    if (!navigator.onLine) set(true);
 }
