@@ -46,8 +46,8 @@ class FullWorkflowTest extends TestCase
         $this->assertSame(2, $millA->samples()->count());
         $this->assertSame(3, $millB->samples()->count());
 
-        // Sample SMP-0255 is sent to Buyer A and Buyer B.
-        $sample = Sample::where('sample_number', 'SMP-0255')->firstOrFail();
+        // Sample SMP-0285 is sent to Buyer A and Buyer B.
+        $sample = Sample::where('sample_number', 'SMP-0285')->firstOrFail();
         $this->post(route('dispatches.store'), [
             'sample_ids' => [$sample->id], 'buyer_ids' => [$buyerA->id, $buyerB->id], 'dispatch_date' => now()->subDays(4)->toDateString(),
         ])->assertSessionHasNoErrors();
@@ -85,7 +85,7 @@ class FullWorkflowTest extends TestCase
         $this->assertSame(DispatchStatus::Rejected, $toB->fresh()->status);
 
         // Permanent history is intact everywhere.
-        $this->get(route('mills.show', $millA))->assertSee('SMP-0255')->assertSee('SMP-0256');
+        $this->get(route('mills.show', $millA))->assertSee('SMP-0285')->assertSee('SMP-0286');
         $this->get(route('buyers.show', $buyerA))->assertSee($toA->dispatch_number)->assertSee('1,000 maund');
         $this->get(route('buyers.show', $buyerB))->assertSee($toB->dispatch_number)->assertSee('Rejected');
         $this->get(route('samples.show', $sample))->assertSee('Buyer A')->assertSee('Buyer B');

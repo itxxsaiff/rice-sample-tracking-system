@@ -70,7 +70,7 @@ return [
 
     // First number of each series (numbers already used are never repeated).
     'number_start' => [
-        'sample' => (int) env('SAMPLE_NUMBER_START', 255),
+        'sample' => (int) env('SAMPLE_NUMBER_START', 285),
     ],
 
     // Reference number prefixes.

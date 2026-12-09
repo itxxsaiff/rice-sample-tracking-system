@@ -45,31 +45,28 @@
                         </td>
                     </tr>
                 </table>
-                @foreach ($trucks as $truck)
-                    @php $photos = $truck->photos->map(fn ($p) => \App\Support\PdfReport::photo($p->path, 640))->filter()->values(); @endphp
-                    <div class="truck-card">
-                        <table class="truck-meta">
-                            <tr>
-                                <td><span class="truck-no">{{ $truck->truck_number }}</span> <span class="sub">{{ $truck->loading_number }}</span></td>
-                                <td>{{ $truck->loading_date->format('d M Y') }}</td>
-                                <td>{{ $truck->driver_name ?: 'Driver —' }}@if ($truck->driver_phone) · {{ $truck->driver_phone }}@endif</td>
-                                <td class="r"><b>{{ $truck->quantityLabel() }}</b>@if ($truck->bag_count)<span class="sub"> · {{ number_format($truck->bag_count) }} bags{{ $truck->packing_type ? ' of '.$truck->packing_type : '' }}</span>@endif</td>
-                            </tr>
-                        </table>
-                        @if ($photos->isEmpty())
-                            <div class="muted small-note">No photos for this truck.</div>
-                        @else
-                            <table class="truck-photos-grid">
-                                @foreach ($photos->chunk(2) as $row)
-                                    <tr>
-                                        @foreach ($row as $src)<td><img src="{{ $src }}" alt=""></td>@endforeach
-                                        @if ($row->count() < 2)<td></td>@endif
-                                    </tr>
-                                @endforeach
-                            </table>
-                        @endif
-                    </div>
-                @endforeach
+                <table class="grid truck-table">
+                    <thead><tr>
+                        <th class="no">#</th><th>Truck</th><th>Loaded on</th><th>Driver</th><th class="r">Quantity</th><th class="r">Bags</th><th>Photos</th>
+                    </tr></thead>
+                    <tbody>
+                    @foreach ($trucks as $truck)
+                        @php $photos = $truck->photos->take(4)->map(fn ($p) => \App\Support\PdfReport::photo($p->path, 220))->filter()->values(); @endphp
+                        <tr>
+                            <td class="no">{{ $loop->iteration }}</td>
+                            <td class="nowrap"><div class="strong">{{ $truck->truck_number }}</div><div class="sub">{{ $truck->loading_number }}</div></td>
+                            <td class="nowrap">{{ $truck->loading_date->format('d M Y') }}</td>
+                            <td>{{ $truck->driver_name ?: '—' }}@if ($truck->driver_phone)<div class="sub">{{ $truck->driver_phone }}</div>@endif</td>
+                            <td class="r nowrap strong">{{ $truck->quantityLabel() }}</td>
+                            <td class="r nowrap">{{ $truck->bag_count ? number_format($truck->bag_count) : '—' }}@if ($truck->packing_type)<div class="sub">{{ $truck->packing_type }}</div>@endif</td>
+                            <td class="thumbs">
+                                @forelse ($photos as $src)<img src="{{ $src }}" alt="">@empty<span class="muted">No photos</span>@endforelse
+                                @if ($truck->photos->count() > 4)<span class="sub">+{{ $truck->photos->count() - 4 }}</span>@endif
+                            </td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
             </div>
         @endforeach
     @endif

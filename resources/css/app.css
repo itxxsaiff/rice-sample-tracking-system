@@ -2283,3 +2283,43 @@ td .mono {
     color: var(--brand);
     font-size: 1.5rem;
 }
+
+/* Dashboard: floating button to the AI Assistant */
+.ai-fab {
+    position: fixed;
+    right: 1.5rem;
+    bottom: 1.5rem;
+    z-index: 1030;
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    padding: .7rem 1.1rem .7rem .95rem;
+    border-radius: 999px;
+    background: var(--brand);
+    color: #fff;
+    font-weight: 600;
+    font-size: .9rem;
+    text-decoration: none;
+    box-shadow: 0 8px 22px rgba(15, 42, 74, .28);
+}
+
+.ai-fab .bi { font-size: 1.1rem; }
+
+.ai-fab:hover,
+.ai-fab:focus-visible { background: var(--brand-dark); color: #fff; }
+
+@media (max-width: 991.98px) {
+    /* Above the bottom menu; icon only to keep the screen clear. */
+    .ai-fab {
+        right: 1rem;
+        bottom: calc(var(--bottomnav-h) + var(--safe-bottom) + .9rem);
+        width: 52px;
+        height: 52px;
+        padding: 0;
+        justify-content: center;
+    }
+
+    .ai-fab span { display: none; }
+
+    .ai-fab .bi { font-size: 1.3rem; }
+}

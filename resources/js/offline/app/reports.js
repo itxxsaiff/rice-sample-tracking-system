@@ -232,15 +232,15 @@ export async function buyerReport(ctx, buyer, part = 'samples') {
         const [key, label] = stage(d);
         const items = [];
         for (const t of own) {
-            const images = (await Promise.all(ctx.photosOf(t.uuid).map((p) => thumbnail(p.blob, 640)))).filter(Boolean);
+            const images = (await Promise.all(ctx.photosOf(t.uuid).slice(0, 4).map((p) => thumbnail(p.blob, 220)))).filter(Boolean);
             const online = t.photos_count || 0;
             items.push({
                 no: t.truck_number, ref: t.loading_number || 'New', date: fmtDate(t.loading_date),
-                driver: [t.driver_name || 'Driver -', t.driver_phone].filter(Boolean).join(' · '),
+                driver: t.driver_name || '', phone: t.driver_phone || '',
                 qty: qty(t.quantity, t.quantity_unit) || '-',
-                bags: t.bag_count ? `${num(t.bag_count)} bags${t.packing_type ? ` of ${t.packing_type}` : ''}` : '',
+                bags: t.bag_count ? num(t.bag_count) : '', packing: t.packing_type || '',
                 images,
-                note: online ? `${online} photo${online === 1 ? '' : 's'} already uploaded: shown in the PDF exported online.` : (images.length ? '' : 'No photos for this truck.'),
+                note: online ? `${online} photo${online === 1 ? '' : 's'} uploaded (in the online PDF)` : 'No photos',
             });
         }
         orders.push({
@@ -316,11 +316,18 @@ export function pickReport(title, options) {
     });
 }
 
+/** "2,000 bags x 40 kg" or "500 maund": the quantity the mill is offering. */
+function stockLabel(s) {
+    if (s.lot_quantity == null) return null;
+    const n = Number(s.lot_quantity).toLocaleString('en-US');
+    return s.lot_unit === 'bag' ? `${n} bags x ${Number(s.lot_bag_kg)} kg` : `${n} ${s.lot_unit}`;
+}
+
 function sampleSection(ctx, samples, { hideMill = false } = {}) {
     const columns = [
         { header: '#', no: true, width: 20 }, { header: 'Sample', width: 74 },
         ...(hideMill ? [] : [{ header: 'Mill' }]),
-        { header: 'Variety', width: 58 }, { header: 'Collected', width: 60 }, { header: 'Quantity', width: 50 }, { header: 'Sent to' },
+        { header: 'Variety', width: 58 }, { header: 'Collected', width: 60 }, { header: 'Stock quantity', width: 62 }, { header: 'Sent to' },
     ];
     const rows = samples.map((s, i) => {
         const l = sampleLabel(ctx, s);
@@ -331,7 +338,7 @@ function sampleSection(ctx, samples, { hideMill = false } = {}) {
             ...(hideMill ? [] : [{ t: l.mill, bold: true, s: [l.city] }]),
             l.variety,
             fmtDate(s.collection_date),
-            qty(s.quantity, s.quantity_unit) || '-',
+            { t: stockLabel(s) || '-', s: [s.is_active === false ? 'Inactive' : null] },
             sent.length
                 ? { t: sent.map((d) => `${ctx.buyer(d.buyer_uuid)?.name || '-'} - ${stage(d)[1]}`).join('\n') }
                 : { t: 'Not sent', tone: 'muted' },

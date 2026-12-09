@@ -66,7 +66,8 @@ export function home(ctx) {
                         : `<div class="card-body small text-muted">${st.phase === 'synced' ? '<i class="bi bi-check-circle text-success"></i> Everything is synced with the server.' : 'No changes waiting to sync.'}</div>`}</div>
                 <p class="small text-muted mt-3 mb-0"><i class="bi bi-info-circle"></i> Recent activity from other users appears when you are online.</p>
             </div>
-        </div>`,
+        </div>
+        <a href="#/assistant" class="ai-fab" aria-label="Open AI Assistant" title="AI Assistant"><i class="bi bi-stars"></i><span>Ask AI</span></a>`,
         mount(root) {
             root.querySelector('[data-open-sync]')?.addEventListener('click', () => document.querySelector('[data-sync-indicator] button')?.click());
         },

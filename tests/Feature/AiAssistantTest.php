@@ -220,15 +220,15 @@ class AiAssistantTest extends TestCase
 
         $confirm = $this->actingAs($this->user)->postJson(route('assistant.actions.confirm', $card['id']))->assertOk();
         $sample = Sample::firstOrFail();
-        $this->assertSame('SMP-0255', $sample->sample_number); // the configured series start
+        $this->assertSame('SMP-0285', $sample->sample_number); // the configured series start
         $this->assertSame([$mill->id, $variety->id, now()->toDateString()], [$sample->mill_id, $sample->rice_variety_id, $sample->collection_date->toDateString()]);
-        $this->assertStringContainsString('Sample SMP-0255 saved: 1121 from ABC Rice Mill, Gujranwala', $confirm->json('message.content'));
+        $this->assertStringContainsString('Sample SMP-0285 saved: 1121 from ABC Rice Mill, Gujranwala', $confirm->json('message.content'));
 
         // The model hears about it on the next message.
-        $this->fakeOpenAi(self::text('It is SMP-0255.'));
+        $this->fakeOpenAi(self::text('It is SMP-0285.'));
         $this->send('number?', $reply->json('conversation.id'))->assertOk();
         $history = collect(Http::recorded())->last()[0]->data()['input'];
-        $this->assertTrue(collect($history)->contains(fn ($i) => str_contains($i['content'] ?? '', 'Sample SMP-0255 saved')));
+        $this->assertTrue(collect($history)->contains(fn ($i) => str_contains($i['content'] ?? '', 'Sample SMP-0285 saved')));
     }
 
     public function test_several_matching_mills_are_all_returned_so_the_user_can_choose(): void

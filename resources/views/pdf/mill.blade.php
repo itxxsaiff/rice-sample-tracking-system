@@ -26,7 +26,7 @@
             <table class="grid">
                 <thead>
                     <tr>
-                        <th class="no">#</th><th>Sample</th><th>Variety</th><th>Collected</th><th>Quantity</th><th>Sent to</th>
+                        <th class="no">#</th><th>Sample</th><th>Variety</th><th>Collected</th><th>Stock quantity</th><th>Sent to</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -39,7 +39,7 @@
                             </td>
                             <td>{{ $sample->variety->name }}</td>
                             <td class="nowrap">{{ $sample->collection_date->format('d M Y') }}</td>
-                            <td class="nowrap">{{ $sample->quantityLabel() ?? '—' }}</td>
+                            <td class="nowrap">{{ $sample->lotLabel() ?? '—' }}@unless ($sample->is_active)<div class="sub">Inactive</div>@endunless</td>
                             <td>
                                 @forelse ($sample->dispatches as $dispatch)
                                     <div>{{ $dispatch->buyer->name }} — <span class="st st-{{ $dispatch->stageKey() }}">{{ $dispatch->stageLabel() }}</span></div>

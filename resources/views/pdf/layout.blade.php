@@ -76,6 +76,11 @@
     .order-head td { padding: 7px 8px; vertical-align: top; font-size: 8.2pt; }
     .order-head .r { text-align: right; }
     .order-title { font-size: 10pt; font-weight: bold; color: #0f2a4a; }
+    .truck-table { margin-bottom: 4px; }
+    .truck-table td { vertical-align: middle; }
+    .truck-table td.thumbs { width: 190px; white-space: nowrap; }
+    .truck-table td.thumbs img { width: 42px; height: 32px; margin-right: 3px; border: 0.6px solid #d5dae1; border-radius: 2px; }
+    .order-block { page-break-inside: avoid; }
     .truck-card { border: 0.6px solid #d5dae1; border-radius: 3px; padding: 6px 8px 8px; margin: 0 0 10px; page-break-inside: avoid; }
     .truck-meta td { padding: 2px 4px 6px 0; font-size: 8.2pt; vertical-align: middle; }
     .truck-meta .r { text-align: right; }

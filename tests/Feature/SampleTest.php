@@ -41,7 +41,7 @@ class SampleTest extends TestCase
         ])->assertSessionHasNoErrors();
 
         $sample = Sample::firstOrFail();
-        $this->assertSame('SMP-0255', $sample->sample_number);
+        $this->assertSame('SMP-0285', $sample->sample_number);
         $this->assertTrue($sample->mill->is($mill));
         $this->assertSame('Hafizabad', $sample->city());
         $this->assertSame('2 kg', $sample->quantityLabel()); // every sample is 2 kg
@@ -59,9 +59,9 @@ class SampleTest extends TestCase
         $this->actingAs($this->user)->post(route('samples.store'), ['samples' => [
             'r0' => $this->row($millA, $v1121),
             'r3' => $this->row($millB, $v1509, ['notes' => 'second']),
-        ]])->assertRedirect(route('samples.index'))->assertSessionHas('success', '2 samples saved (SMP-0255 – SMP-0256).');
+        ]])->assertRedirect(route('samples.index'))->assertSessionHas('success', '2 samples saved (SMP-0285 – SMP-0286).');
 
-        $this->assertSame(['SMP-0255', 'SMP-0256'], Sample::orderBy('id')->pluck('sample_number')->all());
+        $this->assertSame(['SMP-0285', 'SMP-0286'], Sample::orderBy('id')->pluck('sample_number')->all());
         $this->assertSame([$millA->id, $millB->id], Sample::orderBy('id')->pluck('mill_id')->all());
         $this->assertSame(['2 kg', '2 kg'], Sample::orderBy('id')->get()->map->quantityLabel()->all());
     }
@@ -87,14 +87,14 @@ class SampleTest extends TestCase
         $this->actingAs($this->user)->post(route('samples.store'), ['samples' => [$this->row($mill, $variety, ['sample_number' => 'MY-OWN', 'photo' => UploadedFile::fake()->image('x.jpg')])]]);
         $this->post(route('samples.store'), ['samples' => [$this->row($mill, $variety)]]);
 
-        $this->assertSame(['SMP-0255', 'SMP-0256'], Sample::orderBy('id')->pluck('sample_number')->all());
+        $this->assertSame(['SMP-0285', 'SMP-0286'], Sample::orderBy('id')->pluck('sample_number')->all());
         $this->assertNull(Sample::first()->photo_path); // sample photos are no longer taken
         Storage::disk('local')->assertDirectoryEmpty('/');
 
         // Editing never changes the number either.
         $sample = Sample::first();
         $this->put(route('samples.update', $sample), [...$this->row($mill, $variety), 'sample_number' => 'CHANGED'])->assertSessionHasNoErrors();
-        $this->assertSame('SMP-0255', $sample->fresh()->sample_number);
+        $this->assertSame('SMP-0285', $sample->fresh()->sample_number);
     }
 
     public function test_sample_numbers_start_at_255_and_continue_from_existing_ones(): void
@@ -103,9 +103,9 @@ class SampleTest extends TestCase
         $variety = RiceVariety::factory()->create();
         $this->actingAs($this->user);
 
-        $this->assertSame('SMP-0255', ReferenceNumber::peek('sample'));
+        $this->assertSame('SMP-0285', ReferenceNumber::peek('sample'));
         $this->post(route('samples.store'), ['samples' => [$this->row($mill, $variety)]]);
-        $this->assertSame('SMP-0255', Sample::latest('id')->value('sample_number'));
+        $this->assertSame('SMP-0285', Sample::latest('id')->value('sample_number'));
 
         // A counter already past 255 simply carries on.
         DB::table('reference_sequences')->where('key', 'sample')->update(['value' => 400]);

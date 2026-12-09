@@ -124,4 +124,11 @@
             </div>
         </div>
     </div>
+
+    @if (Route::has('assistant.index') && auth()->user()->can('use-ai-assistant'))
+        {{-- Quick way into the AI Assistant from the dashboard. --}}
+        <a href="{{ route('assistant.index') }}" class="ai-fab" aria-label="Open AI Assistant" title="AI Assistant">
+            <i class="bi bi-stars"></i><span>Ask AI</span>
+        </a>
+    @endif
 </x-layouts.app>

@@ -70,7 +70,7 @@ class OperationsTest extends TestCase
         $first = $this->op('sample.create', $payload, $opUuid)->assertOk()->assertJson(['status' => 'applied', 'replayed' => false]);
         $this->assertSame('samples', $first->json('records.0.type'));
         $this->assertSame($sampleUuid, $first->json('records.0.record.uuid'));
-        $this->assertSame('SMP-0255', $first->json('records.0.record.sample_number'));
+        $this->assertSame('SMP-0285', $first->json('records.0.record.sample_number'));
 
         // Retry of the same operation (response lost) and a re-send under a new op id: still one sample.
         $this->op('sample.create', $payload, $opUuid)->assertOk()->assertJson(['replayed' => true]);
@@ -151,7 +151,7 @@ class OperationsTest extends TestCase
         foreach ($rows as $row) {
             $this->assertDatabaseHas('samples', ['uuid' => $row['uuid'], 'mill_id' => $mill->id, 'collection_date' => now()->subDay()->startOfDay()]);
         }
-        $this->assertSame(['SMP-0255', 'SMP-0256', 'SMP-0257'], Sample::orderBy('id')->pluck('sample_number')->all());
+        $this->assertSame(['SMP-0285', 'SMP-0286', 'SMP-0287'], Sample::orderBy('id')->pluck('sample_number')->all());
 
         // Retried: no duplicates.
         $this->op('bundle.create', $payload)->assertOk();

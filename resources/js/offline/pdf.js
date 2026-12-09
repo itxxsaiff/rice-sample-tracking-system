@@ -161,6 +161,7 @@ function table(doc, autoTable, section, y) {
             const raw = data.cell.raw;
             data.cell.text = cellText(raw);
             if (raw && typeof raw === 'object' && raw.bold) data.cell.styles.fontStyle = 'bold';
+            if (raw && typeof raw === 'object' && raw.images?.length) data.cell.styles.minCellHeight = 42;
         },
         willDrawCell(data) {
             if (data.section === 'head') return;
@@ -191,16 +192,24 @@ function table(doc, autoTable, section, y) {
                     ty += 8.6;
                 }
             }
+            // Small photo thumbnails (truck photos), side by side.
+            (raw.images || []).slice(0, 4).forEach((img, i) => {
+                const h = 32;
+                const w = Math.min(46, h * (img.w / img.h));
+                const ix = cell.x + 4.5 + i * 49;
+                doc.addImage(img.data, 'JPEG', ix, cell.y + 5, w, h);
+                doc.setDrawColor(...HAIR).setLineWidth(0.6).rect(ix, cell.y + 5, w, h);
+            });
         },
     });
     return doc.lastAutoTable.finalY + 18;
 }
 
 /**
- * Loading by order: each confirmed sample, then each of its trucks with the
- * truck's photos right under it, two to a row (about 2-3 trucks a page).
+ * Loading by order: each confirmed sample, then a table of its trucks, one
+ * row per truck with small photo thumbnails in the last column.
  */
-function orders(doc, section, y) {
+function orders(doc, autoTable, section, y) {
     const W = doc.internal.pageSize.getWidth();
     const width = W - M.left - M.right;
     y = ensureSpace(doc, y, 60);
@@ -209,56 +218,30 @@ function orders(doc, section, y) {
         doc.setFont('helvetica', 'normal').setFontSize(8.4).setTextColor(...GREY).text(safe(section.empty), W / 2, y + 16, { align: 'center' });
         return y + 40;
     }
+    const columns = [
+        { header: '#', no: true, width: 20 }, { header: 'Truck', width: 74 }, { header: 'Loaded on', width: 58 }, { header: 'Driver' },
+        { header: 'Quantity', align: 'right', width: 62 }, { header: 'Bags', align: 'right', width: 50 }, { header: 'Photos', width: 200 },
+    ];
     for (const order of section.orders) {
-        y = ensureSpace(doc, y, 90);
+        y = ensureSpace(doc, y, 110);
         doc.setFillColor(241, 244, 248).rect(M.left, y, width, 34, 'F');
         doc.setDrawColor(...NAVY).setLineWidth(1.2).line(M.left, y, W - M.right, y);
         doc.setFont('helvetica', 'bold').setFontSize(10).setTextColor(...NAVY).text(safe(order.title), M.left + 8, y + 14);
         doc.setFont('helvetica', 'normal').setFontSize(7.2).setTextColor(...GREY).text(safe(order.sub), M.left + 8, y + 26);
         doc.setFontSize(8.2).setTextColor(...INK).text(safe(order.right), W - M.right - 8, y + 14, { align: 'right' });
         doc.setFontSize(7.2).setTextColor(...(TONES[order.tone] || GREY)).text(safe(order.right2), W - M.right - 8, y + 26, { align: 'right' });
-        y += 42;
+        y += 38;
 
-        for (const truck of order.trucks) {
-            const gap = 6;
-            const cell = (width - 16 - gap) / 2;
-            const rows = [];
-            for (let i = 0; i < truck.images.length; i += 2) rows.push(truck.images.slice(i, i + 2));
-            const photoHeight = (img) => Math.min(cell * (img.h / img.w), 190);
-            const rowHeights = rows.map((r) => Math.max(...r.map(photoHeight)));
-            const height = 24 + rowHeights.reduce((a, b) => a + b + gap, 0) + (truck.note ? 12 : 0) + 6;
-            y = ensureSpace(doc, y, Math.min(height, 380));
-            const top = y;
-            const topPage = doc.getNumberOfPages();
-            doc.setFont('helvetica', 'bold').setFontSize(9.5).setTextColor(...NAVY).text(safe(truck.no), M.left + 8, y + 14);
-            const noWidth = doc.getTextWidth(safe(truck.no));
-            doc.setFont('helvetica', 'normal').setFontSize(7.2).setTextColor(...GREY).text(safe(truck.ref), M.left + 12 + noWidth, y + 14);
-            doc.setFontSize(8.2).setTextColor(...INK).text(safe(truck.date), M.left + 150, y + 14).text(safe(truck.driver), M.left + 215, y + 14);
-            doc.setFont('helvetica', 'bold').text(safe(truck.qty), W - M.right - 8, y + 14, { align: 'right' });
-            if (truck.bags) doc.setFont('helvetica', 'normal').setFontSize(7.2).setTextColor(...GREY).text(safe(truck.bags), W - M.right - 8, y + 23, { align: 'right' });
-            y += 28;
-            rows.forEach((row, i) => {
-                if (y + rowHeights[i] > doc.internal.pageSize.getHeight() - M.bottom) { doc.addPage(); y = M.top + 10; }
-                row.forEach((img, j) => {
-                    const h = photoHeight(img);
-                    const w = h * (img.w / img.h);
-                    const x = M.left + 8 + j * (cell + gap) + (cell - w) / 2;
-                    doc.addImage(img.data, 'JPEG', x, y, w, h);
-                    doc.setDrawColor(...HAIR).setLineWidth(0.6).rect(x, y, w, h);
-                });
-                y += rowHeights[i] + gap;
-            });
-            if (truck.note) {
-                doc.setFont('helvetica', 'normal').setFontSize(7.4).setTextColor(...GREY).text(safe(truck.note), M.left + 8, y + 6);
-                y += 12;
-            }
-            y += 4;
-            if (doc.getNumberOfPages() === topPage) { // frame the truck when it fits on one page
-                doc.setDrawColor(...RULE).setLineWidth(0.6).roundedRect(M.left, top, width, y - top, 2, 2);
-            }
-            y += 8;
-        }
-        y += 6;
+        const rows = order.trucks.map((t, i) => [
+            String(i + 1),
+            { t: t.no, bold: true, s: [t.ref] },
+            t.date,
+            { t: t.driver || '-', s: [t.phone] },
+            { t: t.qty, bold: true },
+            { t: t.bags || '-', s: [t.packing] },
+            t.images.length ? { t: '', images: t.images } : { t: t.note || 'No photos', tone: 'muted', small: true },
+        ]);
+        y = table(doc, autoTable, { columns, rows }, y) - 4;
     }
     return y + 4;
 }
@@ -288,7 +271,7 @@ export async function exportPdf(spec, sheet = null) {
     if (spec.summary?.length) y = summary(doc, spec.summary, y);
 
     for (const section of spec.sections) {
-        if (section.kind === 'orders') { y = orders(doc, section, y); continue; }
+        if (section.kind === 'orders') { y = orders(doc, autoTable, section, y); continue; }
         if (section.skipWhenEmpty && !section.rows.length) continue;
         y = ensureSpace(doc, y, 60);
         y = heading(doc, section.heading, section.count ?? section.rows.length, y);
