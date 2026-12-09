@@ -42,12 +42,11 @@ class ClearTestDataTest extends TestCase
         $this->assertSame(2, User::count());
     }
 
-    public function test_everything_is_removed_except_admins_and_varieties_and_numbering_restarts_at_285(): void
+    public function test_everything_is_removed_except_users_and_varieties_and_numbering_restarts_at_285(): void
     {
         [$admin, $employee, $variety] = $this->seedRecords();
 
         $this->artisan('app:clear-test-data')
-            ->expectsOutputToContain('staff@example.com')
             ->expectsQuestion('Type CLEAR to delete all of this (anything else cancels)', 'CLEAR')
             ->expectsOutputToContain('Next sample number: SMP-0285')
             ->assertSuccessful();
@@ -55,7 +54,7 @@ class ClearTestDataTest extends TestCase
         foreach ([Sample::class, SampleDispatch::class, Loading::class, Mill::class, Buyer::class, Activity::class] as $model) {
             $this->assertSame(0, $model::count(), $model);
         }
-        $this->assertSame([$admin->id], User::pluck('id')->all());
+        $this->assertEqualsCanonicalizing([$admin->id, $employee->id], User::pluck('id')->all()); // employees are kept
         $this->assertSame([$variety->id], RiceVariety::where('name', '1121')->pluck('id')->all());
         $this->assertGreaterThan(0, RiceVariety::count());
 

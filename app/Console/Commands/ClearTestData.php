@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Removes all business records entered while testing, so the live system can
- * start clean. Keeps: admin accounts and rice varieties (and the AI spending
+ * start clean. Keeps: every user account (admins and employees) and rice varieties (and the AI spending
  * log, so the monthly limit stays correct). Numbering restarts: samples from
  * SAMPLE_NUMBER_START, dispatches from DSP-0001, trucks from LD-0001.
  *
@@ -21,9 +21,9 @@ use Illuminate\Support\Facades\DB;
 class ClearTestData extends Command
 {
     protected $signature = 'app:clear-test-data
-        {--keep-users : Keep every user account, not only admins}';
+        {--keep-users : (default) user accounts are always kept}';
 
-    protected $description = 'Delete all samples, dispatches, trucks, mills, buyers and history (keeps admins and rice varieties)';
+    protected $description = 'Delete all samples, dispatches, trucks, mills, buyers and history (keeps every user account and rice varieties)';
 
     /** Deleted in this order (children before parents). */
     private const TABLES = [
@@ -40,9 +40,6 @@ class ClearTestData extends Command
 
     public function handle(): int
     {
-        $removeUsers = $this->option('keep-users')
-            ? collect()
-            : User::query()->where('role', '!=', UserRole::Admin->value)->orderBy('name')->get(['id', 'name', 'email']);
         $admins = User::query()->where('role', UserRole::Admin->value)->orderBy('name')->get(['id', 'name', 'email']);
 
         if ($admins->isEmpty()) {
@@ -53,12 +50,8 @@ class ClearTestData extends Command
 
         $this->warn('This permanently deletes the following from '.config('database.connections.'.config('database.default').'.database').':');
         $this->table(['Will be deleted', 'Count'], collect(self::LABELS)->map(fn ($label, $table) => [$label, number_format(DB::table($table)->count())])->values()->all());
-        if ($removeUsers->isNotEmpty()) {
-            $this->line('User accounts that will be removed (not admins):');
-            $removeUsers->each(fn ($u) => $this->line("  - {$u->name} <{$u->email}>"));
-        }
         $this->info('Kept: '.$admins->count().' admin account(s) ('.$admins->pluck('email')->join(', ').'), '
-            .DB::table('rice_varieties')->count().' rice varieties'.($this->option('keep-users') ? ', all other users' : '').', AI spending log.');
+            .DB::table('rice_varieties')->count().' rice varieties, all '.User::count().' user accounts (employees too), AI spending log.');
 
         if ($this->ask('Type CLEAR to delete all of this (anything else cancels)') !== 'CLEAR') {
             $this->line('Cancelled. Nothing was changed.');
@@ -69,14 +62,10 @@ class ClearTestData extends Command
         // Photo files are removed only after the database change has committed.
         $files = DB::table('loading_photos')->pluck('path')->merge(DB::table('samples')->whereNotNull('photo_path')->pluck('photo_path'));
 
-        DB::transaction(function () use ($removeUsers) {
+        // User accounts are never touched.
+        DB::transaction(function () {
             foreach (self::TABLES as $table) {
                 DB::table($table)->delete();
-            }
-            if ($removeUsers->isNotEmpty()) {
-                DB::table('sessions')->whereIn('user_id', $removeUsers->pluck('id'))->delete();
-                DB::table('password_reset_tokens')->whereIn('email', $removeUsers->pluck('email'))->delete();
-                DB::table('users')->whereIn('id', $removeUsers->pluck('id'))->delete();
             }
         });
 
