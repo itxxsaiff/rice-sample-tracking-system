@@ -176,4 +176,32 @@ class SampleStockTest extends TestCase
         Sample::factory()->create(['collection_date' => now(), 'is_active' => false, 'deactivated_reason' => 'manual']);
         $this->get(route('samples.index'))->assertSee('<th>Status</th>', false)->assertSee('>Active</span>', false)->assertSee('>Inactive</span>', false);
     }
+
+    public function test_saving_any_form_goes_back_to_its_list(): void
+    {
+        $mill = Mill::factory()->create();
+        $variety = RiceVariety::factory()->create();
+        $buyer = Buyer::factory()->create();
+        $as = $this->actingAs($this->user);
+
+        $as->post(route('buyers.store'), ['name' => 'Ahmed Traders', 'city' => 'Lahore'])->assertRedirect(route('buyers.index'));
+        $as->put(route('buyers.update', $buyer), ['name' => $buyer->name, 'city' => $buyer->city, 'phone' => '0300'])->assertRedirect(route('buyers.index'));
+        $as->post(route('mills.store'), ['name' => 'Noor Mills', 'city' => 'Kasur'])->assertRedirect(route('mills.index'));
+        $as->put(route('mills.update', $mill), ['name' => $mill->name, 'city' => $mill->city])->assertRedirect(route('mills.index'));
+
+        $as->post(route('samples.store'), ['samples' => [['mill_id' => $mill->id, 'rice_variety_id' => $variety->id, 'collection_date' => now()->toDateString()]]])
+            ->assertRedirect(route('samples.index'));
+        $sample = Sample::firstOrFail();
+        $as->put(route('samples.update', $sample), ['mill_id' => $mill->id, 'rice_variety_id' => $variety->id, 'collection_date' => now()->toDateString()])
+            ->assertRedirect(route('samples.index'));
+
+        $as->post(route('dispatches.store'), ['dispatches' => [['sample_ids' => [$sample->id], 'buyer_id' => $buyer->id, 'dispatch_date' => now()->toDateString()]]])
+            ->assertRedirect(route('dispatches.index', ['status' => 'pending']));
+
+        $order = $this->confirmedOrder(Sample::factory()->create(['collection_date' => now()->subDays(3)]), 500);
+        $this->load($order, 100)->assertRedirect(route('loading.index'));
+        $truck = $order->loadings()->first();
+        $this->actingAs(User::factory()->admin()->create())->put(route('loadings.update', $truck), ['truck_number' => 'TLE-9', 'loading_date' => now()->toDateString(), 'quantity' => 100])
+            ->assertRedirect(route('loading.index'));
+    }
 }

@@ -48,10 +48,10 @@ async function build(db, form) {
     switch (type) {
         case 'mill.create': case 'buyer.create': {
             const id = uuid();
-            return { op: { type, payload: { uuid: id, fields: f }, summary: `New ${type.split('.')[0]} ${f.name || ''}`.trim() }, open: `/${type.split('.')[0]}s/${id}` };
+            return { op: { type, payload: { uuid: id, fields: f }, summary: `New ${type.split('.')[0]} ${f.name || ''}`.trim() }, open: `/${type.split('.')[0]}s` };
         }
         case 'mill.update': case 'buyer.update':
-            return { op: { type, payload: { target, base_version: version, fields: f }, summary: `Edit ${type.split('.')[0]} ${f.name || ''}`.trim() }, open: `/${type.split('.')[0]}s/${target}` };
+            return { op: { type, payload: { target, base_version: version, fields: f }, summary: `Edit ${type.split('.')[0]} ${f.name || ''}`.trim() }, open: `/${type.split('.')[0]}s` };
         case 'sample.create': {
             // One independent sample per row of the "Add Sample" form.
             const keys = new Set([...new FormData(form).keys()].map((k) => k.match(/^samples\[([^\]]+)\]/)?.[1]).filter(Boolean));
@@ -73,7 +73,7 @@ async function build(db, form) {
                     summary: 'New sample',
                 });
             }
-            return { ops, open: ops.length === 1 ? `/samples/${ops[0].payload.uuid}` : '/samples' };
+            return { ops, open: '/samples' };
         }
         case 'dispatch.create': {
             // One change per dispatch block on the form ("Add another dispatch").
@@ -94,7 +94,7 @@ async function build(db, form) {
                 ops.push({ type, payload: { ...group, fields: { dispatch_date: g('dispatch_date'), notes: nullable(g('notes')) }, pairs }, summary: `Dispatch of ${pairs.length} sample(s)` });
             }
             const pairs = ops.flatMap((op) => op.payload.pairs);
-            return { ops, open: pairs.length === 1 ? `/dispatches/${pairs[0].uuid}` : '/dispatches' };
+            return { ops, open: '/dispatches?status=pending' };
         }
         case 'dispatch.respond': {
             const fields = f.status === 'confirmed'
@@ -107,7 +107,7 @@ async function build(db, form) {
             const photos = files(form, 'photos[]').map((p) => ({ uuid: uuid(), blob: p, name: p.name, target_type: 'loading', target: id }));
             return {
                 op: { type, payload: { uuid: id, target, fields: { ...f, action: form.dataset.offlineAction === 'save' ? 'save' : 'loaded' } }, summary: `Truck ${(f.truck_number || '').toUpperCase()}`, photos },
-                open: `/loadings/${id}`,
+                open: '/loading',
                 complete: form.dataset.offlineAction === 'complete',
             };
         }

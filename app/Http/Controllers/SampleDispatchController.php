@@ -123,7 +123,7 @@ class SampleDispatchController extends Controller
         )));
 
         if ($created->count() === 1) {
-            return redirect()->route('dispatches.show', $created->first())
+            return redirect()->route('dispatches.index', ['status' => 'pending'])
                 ->with('success', "Dispatch {$created->first()->dispatch_number} recorded.");
         }
 

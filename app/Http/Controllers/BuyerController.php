@@ -53,7 +53,7 @@ class BuyerController extends Controller
             return response()->json(['id' => $buyer->id, 'label' => $buyer->name, 'sub' => $buyer->city], 201);
         }
 
-        return redirect()->route('buyers.show', $buyer)->with('success', "{$buyer->name} has been added.");
+        return redirect()->route('buyers.index')->with('success', "{$buyer->name} has been added.");
     }
 
     public function show(Request $request, Buyer $buyer): View
@@ -138,7 +138,7 @@ class BuyerController extends Controller
     {
         $this->directory->updateBuyer($buyer, $request->validated());
 
-        return redirect()->route('buyers.show', $buyer)->with('success', 'Buyer details updated.');
+        return redirect()->route('buyers.index')->with('success', "{$buyer->name}: details updated.");
     }
 
     private function statusFilter(Request $request): ?string

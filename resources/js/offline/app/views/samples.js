@@ -259,7 +259,7 @@ export function sampleNew(ctx, params, query) {
                     ids.push(id);
                 }
                 savedToast(ids.length > 1 ? `${ids.length} samples` : 'Sample');
-                go(ids.length === 1 ? `#/samples/${ids[0]}` : '#/samples');
+                go('#/samples');
             });
         },
     };

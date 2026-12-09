@@ -150,6 +150,8 @@ console.log('   receiver / unit inputs:', await page.$$eval('[name=receiver_name
 await (await page.$('input[name=photos][data-image-target]')).uploadFile(SP + 'bags.jpg', SP + 'plate.jpg');
 await sleep(1500);
 await page.click('.action-bar button.btn-primary'); await sleep(1000); // full quantity → completes by itself
+console.log('   after saving the truck:', await page.evaluate(() => location.hash)); // back to the Loading Schedule
+await hashGo(confirmedHash);
 console.log('   order status offline:', await page.$eval('.status-badge', (e) => e.textContent.trim()));
 await shot('5-order');
 

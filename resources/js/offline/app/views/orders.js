@@ -234,9 +234,8 @@ export function dispatchNew(ctx, params, query) {
                         summary: `Dispatch of ${batch.pairs.length} sample${batch.pairs.length > 1 ? 's' : ''} to ${batch.buyerUuids.map((b) => ctx.buyer(b)?.name).join(', ')}`,
                     });
                 }
-                const all = batches.flatMap((b) => b.pairs);
                 savedToast(batches.length > 1 ? `${batches.length} dispatches` : 'Dispatch');
-                go(all.length === 1 ? `#/dispatches/${all[0].uuid}` : '#/dispatches?status=pending');
+                go('#/dispatches?status=pending');
             });
         },
     };
@@ -519,7 +518,7 @@ export function loadingNew(ctx, { id }) {
                     photos,
                 });
                 savedToast(`Truck ${truck}`);
-                go(`#/dispatches/${d.uuid}`);
+                go('#/loading');
             });
         },
     };

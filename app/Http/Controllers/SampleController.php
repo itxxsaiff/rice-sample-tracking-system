@@ -106,7 +106,7 @@ class SampleController extends Controller
         $samples = $this->samples->createMany($request->rows(), $request->user());
 
         if ($samples->count() === 1) {
-            return redirect()->route('samples.show', $samples->first())
+            return redirect()->route('samples.index')
                 ->with('success', "Sample {$samples->first()->sample_number} saved.");
         }
 
@@ -149,7 +149,7 @@ class SampleController extends Controller
     {
         $this->samples->update($sample, $request->validated());
 
-        return redirect()->route('samples.show', $sample)->with('success', 'Sample updated.');
+        return redirect()->route('samples.index')->with('success', "Sample {$sample->sample_number} updated.");
     }
 
     public function destroy(Sample $sample): RedirectResponse

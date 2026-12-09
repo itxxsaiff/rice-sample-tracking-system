@@ -116,7 +116,7 @@ class LoadingController extends Controller
     {
         $this->loadings->update($loading, $request->fields(), $request->photos(), $request->user());
 
-        return redirect()->route('loadings.show', $loading)->with('success', 'Loading details updated.');
+        return redirect()->route('loading.index')->with('success', "Truck {$loading->truck_number} ({$loading->loading_number}) updated.");
     }
 
     public function destroy(Loading $loading): RedirectResponse

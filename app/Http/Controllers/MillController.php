@@ -50,7 +50,7 @@ class MillController extends Controller
             return response()->json(['id' => $mill->id, 'label' => $mill->name, 'sub' => $mill->city], 201);
         }
 
-        return redirect()->route('mills.show', $mill)->with('success', "{$mill->name} has been added.");
+        return redirect()->route('mills.index')->with('success', "{$mill->name} has been added.");
     }
 
     public function show(Request $request, Mill $mill): View
@@ -129,7 +129,7 @@ class MillController extends Controller
     {
         $this->directory->updateMill($mill, $request->validated());
 
-        return redirect()->route('mills.show', $mill)->with('success', 'Mill details updated.');
+        return redirect()->route('mills.index')->with('success', "{$mill->name}: details updated.");
     }
 
     public function destroy(Mill $mill): RedirectResponse

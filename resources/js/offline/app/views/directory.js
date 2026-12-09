@@ -132,7 +132,7 @@ export function directoryForm(kind) {
                     const result = await saveDirectory(ctx, kind, values(form), r);
                     if (result.errors) { showErrors(form, result.errors); return; }
                     savedToast(k.one);
-                    go(`#/${k.route}/${result.uuid}`);
+                    go(`#/${k.route}`); // back to the list, like the online app
                 });
             },
         };

@@ -20,7 +20,7 @@ class MillTest extends TestCase
         ]);
 
         $mill = Mill::firstOrFail();
-        $response->assertRedirect(route('mills.show', $mill));
+        $response->assertRedirect(route('mills.index'));
         $this->assertSame('ABC Rice Mill', $mill->name);
         $this->assertSame($employee->id, $mill->created_by);
         $this->assertDatabaseHas('activities', ['subject_type' => 'mill', 'subject_id' => $mill->id, 'event' => 'created']);
@@ -88,7 +88,7 @@ class MillTest extends TestCase
 
         $this->actingAs(User::factory()->employee()->create())
             ->put(route('mills.update', $mill), ['name' => 'Renamed Mill', 'city' => 'Sialkot'])
-            ->assertRedirect(route('mills.show', $mill));
+            ->assertRedirect(route('mills.index'));
 
         $this->get(route('mills.show', $mill))->assertOk()->assertSee('Renamed Mill')->assertSee('Sialkot');
     }

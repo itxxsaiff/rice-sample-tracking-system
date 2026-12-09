@@ -20,7 +20,7 @@ class BuyerTest extends TestCase
         ]);
 
         $buyer = Buyer::firstOrFail();
-        $response->assertRedirect(route('buyers.show', $buyer));
+        $response->assertRedirect(route('buyers.index'));
         $this->assertSame('ABC Traders', $buyer->name);
         $this->assertSame($employee->id, $buyer->created_by);
         $this->assertDatabaseHas('activities', ['subject_type' => 'buyer', 'subject_id' => $buyer->id, 'event' => 'created']);
@@ -88,7 +88,7 @@ class BuyerTest extends TestCase
 
         $this->actingAs(User::factory()->employee()->create())
             ->put(route('buyers.update', $buyer), ['name' => 'Renamed Buyer', 'city' => 'Sialkot'])
-            ->assertRedirect(route('buyers.show', $buyer));
+            ->assertRedirect(route('buyers.index'));
 
         $this->get(route('buyers.show', $buyer))->assertOk()->assertSee('Renamed Buyer')->assertSee('Sialkot');
     }
